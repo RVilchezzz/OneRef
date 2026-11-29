@@ -18,6 +18,7 @@ table of every system with the frozen aggregation settings (S 66.5, B1 65.9, B3 
 | `2026-11-18_dev_B3/` | Iso-compute vote (Qwen × 3 samples) vs S | B3 65.6, S vs B3 p = 0.14 |
 | `2026-11-18_official_check/` | Does MMAD's official `summary.py` agree with our metric? | Within 0.2 points (S 66.6 official) |
 | `2026-11-19_dev_frozen/` | All systems with the frozen config | The reference dev table |
+| `2026-11-29_dev_dinov2/` | Does the encoder matter? Frozen S with DINOv2 instead of DINOv3 (expert window refitted on dev, `configs/2026-11-29_dev_dinov2.env`), plus "Qwen alone" on dev. Run on an RTX 5060 (`scripts/run_dev_dinov2.ps1`) | No: S 65.9 (v2) vs 66.5 (v3), p = 0.76; Qwen + expert 66.3 vs 65.9. Qwen alone 63.1 (all expert systems beat it, p < 1e-10) |
 
 ## Other folders
 

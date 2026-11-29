@@ -11,6 +11,8 @@ The full story and the numbers are in [`docs/reports/2026-11-11_first_end_to_end
 | Folder | What it is |
 |---|---|
 | `2026-11-17_dev_full_S/` | **The full 4B system S on all dev** (Nov 16–17): states of every pass as `states.tar.xz`, logs, re-aggregation variants. See its own `README.md` |
+| `2026-11-29_dev_S_dinov2/` | Frozen S on all dev with the DINOv2 expert (Nov 29, RTX 5060 8 GB, Ollama): `states.tar.xz` (every pass, no heatmaps) + log |
+| `2026-11-29_dev_qwen_alone/` | Qwen3-VL-4B alone on all dev (no hint, no crop, no expert vote): `states.tar.xz` + log |
 | `expert_eval/dev_dinov3-vitb16_v1/` | Visual expert alone, DINOv3 ViT-B/16, 835 dev images: `per_image.jsonl`, `summary.json`, `gallery/` |
 | `expert_eval/dev_dinov2-base_v1/` | Same with DINOv2-base |
 | `expert_eval/smoke_dinov2/` | First 20-image smoke test of `scripts/eval_expert.py` |
