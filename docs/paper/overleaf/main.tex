@@ -12,7 +12,24 @@
 \usetikzlibrary{positioning,arrows.meta,fit}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
+\usepackage{placeins} % \FloatBarrier: nenhuma tabela/figura passa do ponto marcado
 \graphicspath{{figuras/}}
+
+% Espaçamento das tabelas/figuras: mais floats por página e espaços fixos (sem esticar o texto entre eles).
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.5}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{6}
+\setcounter{dbltopnumber}{3}
+\setlength{\floatsep}{8pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{10pt plus 1pt minus 2pt}
+\setlength{\intextsep}{8pt plus 1pt minus 1pt}
+\raggedbottom % o IEEEtran usa \flushbottom, que estica os espaços entre parágrafos quando a coluna fica curta
 
 \begin{document}
 
@@ -112,7 +129,7 @@ múltipla escolha em sete subtarefas (Tabela~\ref{tab:subtarefas}). As imagens v
 AD~\cite{mvtec} (com máscaras DS-MVTec), VisA~\cite{visa}, MVTec LOCO~\cite{loco}, que inclui defeitos lógicos
 (componente ausente ou trocado), e GoodsAD~\cite{goodsad}, com produtos de supermercado fotografados sem alinhamento.
 
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Subtarefas do MMAD}
 \label{tab:subtarefas}
@@ -147,7 +164,7 @@ O OneRef é um fluxo fixo em Python, não um agente autônomo (Fig.~\ref{fig:arq
 o conjunto, grava um estado JSON validado por imagem e libera a GPU antes do próximo. Assim, só um modelo fica
 carregado por vez, e qualquer passo pode ser reagregado sem novas chamadas.
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \begin{tikzpicture}[
   node distance=4mm and 3mm,
@@ -215,7 +232,7 @@ as execuções.
 Todos os sistemas usam as mesmas imagens e o mesmo protocolo (Tabela~\ref{tab:sistemas}). B1, B2 e as ablações são
 reagregações do cache de S: veem exatamente as mesmas saídas dos modelos, sem novas chamadas.
 
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Sistemas comparados}
 \label{tab:sistemas}
@@ -251,7 +268,7 @@ DINOv2 em todo o sistema, com a janela recalibrada no desenvolvimento, não muda
 $p = 0{,}76$).
 
 % results/expert_eval/dev_dinov3-vitb16_v1/summary.json
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Especialista visual isolado (desenvolvimento)}
 \label{tab:especialista}
@@ -269,7 +286,7 @@ Total & 835 (507) & 0,59 & 40,0 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \setlength{\tabcolsep}{1pt}
 \begin{tabular}{cccl}
@@ -299,7 +316,7 @@ de falsos positivos, mas 85,0\,\% de defeitos não detectados. No desenvolviment
 63,1\,\% e o Qwen + especialista, 65,9\,\% ($p < 10^{-10}$).
 
 % results/compare/2026-11-16_hint/summary.md
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Qwen3-VL-4B com e sem a pista do especialista (desenvolvimento, 82 imagens)}
 \label{tab:pista}
@@ -322,7 +339,7 @@ B3 ($p = 0{,}14$). S ganha em discriminação, descrição e análise do defeito
 localização, onde o leitor B é bem mais fraco.
 
 % results/compare/2026-11-19_dev_frozen/summary.md
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Desenvolvimento (835 imagens, 3.937 perguntas): exatidão (\%)}
 \label{tab:dev}
@@ -358,7 +375,7 @@ resultado repete o do desenvolvimento e o de um teste preliminar de 200 imagens 
 sozinho 64,5), agora com dez vezes mais perguntas.
 
 % results/test/frozen_2026-11-19/summary.md e official/summary.md
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Teste com 2.000 imagens (9.490 perguntas)}
 \label{tab:teste}
@@ -379,7 +396,7 @@ B2: InternVL + esp. & 59,9 [58,9; 61,0] & 28,5 & 49,8 & $<$ 0,001 \\
 O Qwen sozinho não foi executado nesta amostra (Seção~\ref{sec:limitacoes}).
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{means.png}
 \caption{Média das sete subtarefas com IC de 95\,\%: teste em cor, desenvolvimento em cinza. Linhas tracejadas:
@@ -393,7 +410,7 @@ tem poucas perguntas na amostra e deve ser lida com cuidado. Por subtarefa, o pa
 S ganha em análise (+3,0), classificação (+1,4) e descrição do defeito (+0,6), e perde em classificação do objeto
 ($-3{,}0$) e localização ($-2{,}4$).
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{sources.png}
 \caption{Média por fonte e sistema no teste (melhor de cada linha em negrito).}
@@ -409,7 +426,7 @@ nenhuma resposta final. O verificador corrige quase tanto quanto estraga: no des
 a certas e 173 a erradas, e a diferença não é significativa ($p = 0{,}26$).
 
 % dev: results/compare/2026-11-19_dev_frozen ; teste: results/test/frozen_2026-11-19
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Estudo de ablação: média (\%) e McNemar vs S}
 \label{tab:ablacao}
@@ -426,14 +443,14 @@ S sem voto do especialista & 66,5 & 1,0 & 66,9 & 1,0 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{ablations.png}
 \caption{Ablações de S no teste, com IC de 95\,\% e McNemar vs S.}
 \label{fig:ablacoes}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=0.95\columnwidth]{tradeoff.png}
 \caption{Falsos positivos e defeitos não detectados por sistema na discriminação (teste). Quanto mais perto do canto
@@ -451,7 +468,7 @@ e o MVTec LOCO 26\,\%. A rotulagem manual de 100 falhas (percepção, raciocíni
 trabalho futuro.
 
 % results/error_analysis/test_S/traces.md ; dev: results/error_analysis/dev_S_frozen
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Origem dos erros do sistema S}
 \label{tab:erros}
@@ -467,7 +484,7 @@ Resposta inválida & 1 (0\,\%) & 0\,\% \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{errors.png}
 \caption{Origem dos erros de S no teste, por fonte.}
@@ -481,7 +498,7 @@ especialista leva 0,45\,h, o verificador 0,5\,h, as reaberturas 1,9\,h e o juiz,
 imagens, 0,5\,h.
 
 % results/test/frozen_2026-11-19/cost/summary.md
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Custo no teste (2.000 imagens, RTX 5060 8\,GB)}
 \label{tab:custo}
@@ -540,6 +557,8 @@ propomos um segundo leitor mais forte do mesmo porte, um especialista robusto ao
 as ablações listadas acima e o protocolo relaxado com várias referências, relatado separadamente.
 
 % =====================================================================================================
+% Nenhuma tabela/figura pendente vai para o meio das referências.
+\FloatBarrier
 \begin{thebibliography}{99}
 \bibitem{mmad} X. Jiang \emph{et al.}, ``MMAD: A comprehensive benchmark for multimodal large language models in
 industrial anomaly detection,'' em \emph{Proc. ICLR}, 2025.
