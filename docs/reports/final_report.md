@@ -248,7 +248,7 @@ RTX 5060 8 GB, Ollama, 4-bit models, one model loaded at a time.
 - **Limitations (not run, deadline of Nov 30).** None of them can change the main conclusion (S ties the best single
   model on test, p = 0.88):
   - "Qwen alone" on the 2,000-image sample. Measured on dev (63.1) and on the 200-image test (64.5): every system
-    with the expert beats it (p < 1e-5).
+    with the expert beats it (p < 1e-4).
   - The ablations of the plan on the form of the expert's evidence (raw map, calibrated map, text only) and routing
     agents by subtask instead of running all agents on all questions.
   - The manual labelling of the 100 failures and its inter-rater κ (§6.4).
