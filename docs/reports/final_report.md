@@ -201,11 +201,31 @@ GPT-4o 74.9, humans 86.7.
   - so 32 % (989) had the right answer somewhere: the upper bound of better orchestration.
   - On dev, of the 1,316 failures: 66 % nobody right, 26 % judge, 8 % reopen. Same picture.
   - By source, GoodsAD holds 37 % of the failures (1,150) and LOCO 26 % (811).
-- **Manual labels** on 100 stratified test failures: perception / reasoning / orchestration / annotation. Report the counts,
-  Cohen's κ between Peter and Maxime on a shared subset of 20, and 3–4 illustrated cases.
+- **Manual labels: pending.** The sheet of 100 stratified test failures is ready
+  (`results/error_analysis/test_S/sheet.html`, `sheet.csv`; categories perception / reasoning / orchestration /
+  annotation, with Cohen's κ on a shared subset of 20). It was not labelled before the deadline, so this report gives
+  the automatic trace analysis only. The trace categories already bound the orchestration share: at most 32 % of the
+  failures (some agent was right), at least 68 % perception or reasoning errors that no agent solved.
 - Map each category to MAST: orchestration ≈ inter-agent misalignment + task verification.
+
 ### 6.5 Cost
-- Calls, tokens and wall-clock per image for S vs B1 vs B3, from `telemetry/`.
+
+From the telemetry of the test runs (`scripts/cost_table.py`, `results/test/frozen_2026-11-19/cost/summary.md`).
+RTX 5060 8 GB, Ollama, 4-bit models, one model loaded at a time.
+
+| System | LLM calls | Calls / question | Tokens in (M) | GPU hours | s / image | Mean (test) |
+|---|---|---|---|---|---|---|
+| B1 Qwen + expert | 9,490 | 1.00 | 32.9 | 6.1 | 11.0 | 66.9 |
+| B2 InternVL + expert | 9,490 | 1.00 | 38.4 | 6.0 | 10.7 | 59.9 |
+| B3 Qwen × 3 | 28,470 | 3.00 | 98.8 | 10.0 | 18.0 | 66.9 |
+| S without judge | 24,037 | 2.53 | 86.4 | 14.0 | 25.2 | 64.7 |
+| **S** | 26,502 | 2.79 | 89.6 | 14.4 | 26.0 | 66.9 |
+
+- S costs 2.8× the calls and 2.4× the GPU time of B1 for the same accuracy.
+- Per pass (S): expert 0.45 h, reader A 5.7 h, reader B 5.5 h, verifier 0.5 h, reopen 1.9 h (927 + 942 images),
+  judge 0.5 h (1,491 images with a disagreement).
+- B3's 3 samples took 9.5 h, 1.7× one reader pass, not 3×: the samples share the same prompt and image (probably
+  served from Ollama's prompt cache; not measured).
 - `[fig]` Accuracy vs calls per question.
 
 ## 7. Discussion  [both]
@@ -224,10 +244,25 @@ GPT-4o 74.9, humans 86.7.
   - Ollama's 4-bit quantization.
   - The judge was designed after looking at dev.
   - LLM non-determinism at T = 0 under Ollama.
+  - The test ran on a different GPU (RTX 5060) than dev (RTX 3060); same models, same Ollama quantization.
+- **Limitations (not run, deadline of Nov 30).** None of them can change the main conclusion (S ties the best single
+  model on test, p = 0.88):
+  - "Qwen alone" on the 2,000-image sample. Measured on dev (63.1) and on the 200-image test (64.5): every system
+    with the expert beats it (p < 1e-5).
+  - The ablations of the plan on the form of the expert's evidence (raw map, calibrated map, text only) and routing
+    agents by subtask instead of running all agents on all questions.
+  - The manual labelling of the 100 failures and its inter-rater κ (§6.4).
+  - The test is a 2,000-image sample (24 % of the 90 % split), not the full split.
 
 ## 8. Conclusion and future work  [Peter]
-- Answer the question in one paragraph.
+- **Answer.** Under the strict protocol (one reference, no added text, no tuning on MMAD), a training-free team of
+  4B models does not beat the best single model of the same size: 66.9 vs 66.9 on 2,000 test images (p = 0.88), and
+  66.9 for a same-compute vote (p = 0.79), at 2.8× the calls. The multi-agent gain reported on MMAD does not survive
+  this protocol at this scale. What survives is the visual expert used as a hint (Qwen alone 63.1 → 65.9 on dev) and a
+  conflict judge (+2.2 over the plain vote, p < 1e-6); about a third of the remaining failures had a right answer
+  somewhere in the team.
 - Future work:
+  - the experiments left out above (Qwen alone on the full sample, the form of the expert's evidence, routing);
   - stronger second reader at the same size;
   - an expert that is aware of alignment, for GoodsAD;
   - a learned or calibrated judge;
