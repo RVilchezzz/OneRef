@@ -30,4 +30,8 @@ table of every system with the frozen aggregation settings (S 66.5, B1 65.9, B3 
 | `figures/dev/` | The five report/slide figures on dev (`scripts/make_figures.py`) |
 | `pipeline_smoke/` | Per-question tables of the first end-to-end smoke runs (Nov 11) |
 
-After the test, `scripts/run_test.sh` writes `test/frozen_2026-11-19/`, `error_analysis/test_S/` and `figures/test/`.
+## The test (2,000 images, 9,490 questions, frozen config, run once on Nov 29–30)
+
+[`test/frozen_2026-11-19/summary.md`](test/frozen_2026-11-19/summary.md): **S 66.9 [65.8, 68.1], B1 (Qwen + expert) 66.9 (p = 0.88), B3 (Qwen × 3) 66.9 (p = 0.79), B2 59.9**. S without judge 64.7 (p = 6e-7). The success test fails: the team ties the best single model.
+Official metric in `test/frozen_2026-11-19/official/`, error traces in `error_analysis/test_S/`, figures in `figures/test/`.
+Run with `scripts/run_test.ps1` on an RTX 5060 8 GB (DINOv3 expert), then `scripts/finalize_test.ps1`: "Qwen alone" was not run on this sample (deadline).

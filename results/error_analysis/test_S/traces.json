@@ -1,0 +1,69 @@
+{
+  "**all**": {
+    "nobody_right": 2125,
+    "lost_at_reopen": 227,
+    "lost_at_judge": 761,
+    "invalid": 1
+  },
+  "DS-MVTec": {
+    "nobody_right": 258,
+    "lost_at_reopen": 48,
+    "lost_at_judge": 121,
+    "invalid": 1
+  },
+  "GoodsAD": {
+    "lost_at_reopen": 95,
+    "nobody_right": 786,
+    "lost_at_judge": 269
+  },
+  "MVTec-AD": {
+    "nobody_right": 3,
+    "lost_at_reopen": 1
+  },
+  "MVTec-LOCO": {
+    "lost_at_reopen": 56,
+    "lost_at_judge": 187,
+    "nobody_right": 568
+  },
+  "VisA": {
+    "lost_at_judge": 184,
+    "nobody_right": 510,
+    "lost_at_reopen": 27
+  },
+  "anomaly_discrimination": {
+    "lost_at_judge": 197,
+    "lost_at_reopen": 121,
+    "nobody_right": 333
+  },
+  "defect_analysis": {
+    "nobody_right": 172,
+    "lost_at_judge": 60,
+    "lost_at_reopen": 2
+  },
+  "defect_classification": {
+    "lost_at_judge": 120,
+    "nobody_right": 417,
+    "lost_at_reopen": 27
+  },
+  "defect_description": {
+    "nobody_right": 312,
+    "lost_at_judge": 125,
+    "lost_at_reopen": 9
+  },
+  "defect_localization": {
+    "lost_at_reopen": 35,
+    "nobody_right": 425,
+    "lost_at_judge": 57
+  },
+  "object_analysis": {
+    "nobody_right": 394,
+    "lost_at_judge": 167,
+    "lost_at_reopen": 23,
+    "invalid": 1
+  },
+  "object_classification": {
+    "nobody_right": 72,
+    "lost_at_reopen": 10,
+    "lost_at_judge": 35
+  }
+}

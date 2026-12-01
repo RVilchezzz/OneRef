@@ -1,0 +1,530 @@
+{
+  "S": {
+    "official": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 74.9756216479766,
+          "Defect Classification": 68.29268292682927,
+          "Defect Description": 73.53951890034364,
+          "Defect Localization": 71.18055555555556,
+          "Defect Analysis": 91.57894736842105,
+          "Object Classification": 88.39285714285714,
+          "Object Analysis": 81.45896656534954,
+          "Overkill": 35.71428571428571,
+          "Miss": 14.334470989761094,
+          "Average": 78.48845001533326
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 56.49013822022053,
+          "Defect Classification": 26.068376068376068,
+          "Defect Description": 44.87179487179487,
+          "Defect Localization": 45.72649572649573,
+          "Defect Analysis": 70.08928571428571,
+          "Object Classification": 78.03030303030303,
+          "Object Analysis": 67.17948717948718,
+          "Overkill": 47.44525547445255,
+          "Miss": 39.57446808510638,
+          "Average": 55.49369725870901
+        },
+        "VisA": {
+          "Anomaly Detection": 75.69444444444444,
+          "Defect Classification": 51.9434628975265,
+          "Defect Description": 62.10526315789474,
+          "Defect Localization": 59.58188153310105,
+          "Defect Analysis": 76.07142857142857,
+          "Object Classification": 89.73214285714286,
+          "Object Analysis": 79.52167414050822,
+          "Overkill": 9.375,
+          "Miss": 39.236111111111114,
+          "Average": 70.66432822886377
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 56.1025641025641,
+          "Defect Classification": 48.42767295597484,
+          "Defect Description": 57.82747603833866,
+          "Defect Localization": 47.382920110192835,
+          "Defect Analysis": 78.59154929577464,
+          "Object Classification": 82.1917808219178,
+          "Object Analysis": 67.75,
+          "Overkill": 72.66666666666667,
+          "Miss": 15.12820512820513,
+          "Average": 62.610566189251834
+        }
+      },
+      "average": 66.81426042303946,
+      "removed": 1,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "official_invalid_as_wrong": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 74.9756216479766,
+          "Defect Classification": 68.29268292682927,
+          "Defect Description": 73.53951890034364,
+          "Defect Localization": 71.18055555555556,
+          "Defect Analysis": 91.57894736842105,
+          "Object Classification": 88.39285714285714,
+          "Object Analysis": 81.26888217522658,
+          "Overkill": 35.71428571428571,
+          "Miss": 14.334470989761094,
+          "Average": 78.46129510245855
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 56.49013822022053,
+          "Defect Classification": 26.068376068376068,
+          "Defect Description": 44.87179487179487,
+          "Defect Localization": 45.72649572649573,
+          "Defect Analysis": 70.08928571428571,
+          "Object Classification": 78.03030303030303,
+          "Object Analysis": 67.17948717948718,
+          "Overkill": 47.44525547445255,
+          "Miss": 39.57446808510638,
+          "Average": 55.49369725870901
+        },
+        "VisA": {
+          "Anomaly Detection": 75.69444444444444,
+          "Defect Classification": 51.9434628975265,
+          "Defect Description": 62.10526315789474,
+          "Defect Localization": 59.58188153310105,
+          "Defect Analysis": 76.07142857142857,
+          "Object Classification": 89.73214285714286,
+          "Object Analysis": 79.52167414050822,
+          "Overkill": 9.375,
+          "Miss": 39.236111111111114,
+          "Average": 70.66432822886377
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 56.1025641025641,
+          "Defect Classification": 48.42767295597484,
+          "Defect Description": 57.82747603833866,
+          "Defect Localization": 47.382920110192835,
+          "Defect Analysis": 78.59154929577464,
+          "Object Classification": 82.1917808219178,
+          "Object Analysis": 67.75,
+          "Overkill": 72.66666666666667,
+          "Miss": 15.12820512820513,
+          "Average": 62.610566189251834
+        }
+      },
+      "average": 66.80747169482079,
+      "removed": 0,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "ours_pooled": 66.90919078785485,
+    "n_questions": 9490,
+    "invalid_answers": 1,
+    "label_mismatch_images": 0
+  },
+  "B1_qwen": {
+    "official": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 77.21995368113116,
+          "Defect Classification": 70.73170731707317,
+          "Defect Description": 71.1340206185567,
+          "Defect Localization": 72.91666666666667,
+          "Defect Analysis": 90.87719298245614,
+          "Object Classification": 97.32142857142857,
+          "Object Analysis": 86.10271903323263,
+          "Overkill": 38.39285714285714,
+          "Miss": 7.167235494880542,
+          "Average": 80.90052698150645
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 58.560335455816116,
+          "Defect Classification": 21.367521367521366,
+          "Defect Description": 40.598290598290596,
+          "Defect Localization": 50.427350427350426,
+          "Defect Analysis": 67.85714285714286,
+          "Object Classification": 82.57575757575758,
+          "Object Analysis": 64.87179487179488,
+          "Overkill": 36.496350364963504,
+          "Miss": 46.38297872340426,
+          "Average": 55.179741879096255
+        },
+        "VisA": {
+          "Anomaly Detection": 76.43849206349206,
+          "Defect Classification": 52.65017667844523,
+          "Defect Description": 62.80701754385965,
+          "Defect Localization": 60.97560975609756,
+          "Defect Analysis": 75.71428571428571,
+          "Object Classification": 91.96428571428571,
+          "Object Analysis": 79.07324364723468,
+          "Overkill": 15.17857142857143,
+          "Miss": 31.944444444444443,
+          "Average": 71.37473015967151
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 54.217948717948715,
+          "Defect Classification": 44.0251572327044,
+          "Defect Description": 60.38338658146965,
+          "Defect Localization": 49.586776859504134,
+          "Defect Analysis": 70.98591549295774,
+          "Object Classification": 82.87671232876713,
+          "Object Analysis": 66.125,
+          "Overkill": 85.66666666666667,
+          "Miss": 5.897435897435899,
+          "Average": 61.171556744764544
+        }
+      },
+      "average": 67.15663894125969,
+      "removed": 0,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "official_invalid_as_wrong": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 77.21995368113116,
+          "Defect Classification": 70.73170731707317,
+          "Defect Description": 71.1340206185567,
+          "Defect Localization": 72.91666666666667,
+          "Defect Analysis": 90.87719298245614,
+          "Object Classification": 97.32142857142857,
+          "Object Analysis": 86.10271903323263,
+          "Overkill": 38.39285714285714,
+          "Miss": 7.167235494880542,
+          "Average": 80.90052698150645
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 58.560335455816116,
+          "Defect Classification": 21.367521367521366,
+          "Defect Description": 40.598290598290596,
+          "Defect Localization": 50.427350427350426,
+          "Defect Analysis": 67.85714285714286,
+          "Object Classification": 82.57575757575758,
+          "Object Analysis": 64.87179487179488,
+          "Overkill": 36.496350364963504,
+          "Miss": 46.38297872340426,
+          "Average": 55.179741879096255
+        },
+        "VisA": {
+          "Anomaly Detection": 76.43849206349206,
+          "Defect Classification": 52.65017667844523,
+          "Defect Description": 62.80701754385965,
+          "Defect Localization": 60.97560975609756,
+          "Defect Analysis": 75.71428571428571,
+          "Object Classification": 91.96428571428571,
+          "Object Analysis": 79.07324364723468,
+          "Overkill": 15.17857142857143,
+          "Miss": 31.944444444444443,
+          "Average": 71.37473015967151
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 54.217948717948715,
+          "Defect Classification": 44.0251572327044,
+          "Defect Description": 60.38338658146965,
+          "Defect Localization": 49.586776859504134,
+          "Defect Analysis": 70.98591549295774,
+          "Object Classification": 82.87671232876713,
+          "Object Analysis": 66.125,
+          "Overkill": 85.66666666666667,
+          "Miss": 5.897435897435899,
+          "Average": 61.171556744764544
+        }
+      },
+      "average": 67.15663894125969,
+      "removed": 0,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "ours_pooled": 66.89187626082236,
+    "n_questions": 9490,
+    "invalid_answers": 0,
+    "label_mismatch_images": 0
+  },
+  "B3_k3": {
+    "official": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 77.21995368113116,
+          "Defect Classification": 70.38327526132404,
+          "Defect Description": 71.1340206185567,
+          "Defect Localization": 72.56944444444444,
+          "Defect Analysis": 90.87719298245614,
+          "Object Classification": 97.32142857142857,
+          "Object Analysis": 86.10271903323263,
+          "Overkill": 38.39285714285714,
+          "Miss": 7.167235494880542,
+          "Average": 80.80114779893908
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 58.925298959465756,
+          "Defect Classification": 21.794871794871796,
+          "Defect Description": 39.743589743589745,
+          "Defect Localization": 49.572649572649574,
+          "Defect Analysis": 68.30357142857143,
+          "Object Classification": 81.81818181818181,
+          "Object Analysis": 65.12820512820512,
+          "Overkill": 35.76642335766424,
+          "Miss": 46.38297872340426,
+          "Average": 55.04090977793361
+        },
+        "VisA": {
+          "Anomaly Detection": 75.81845238095238,
+          "Defect Classification": 52.65017667844523,
+          "Defect Description": 63.1578947368421,
+          "Defect Localization": 60.97560975609756,
+          "Defect Analysis": 75.71428571428571,
+          "Object Classification": 91.96428571428571,
+          "Object Analysis": 78.9237668161435,
+          "Overkill": 16.07142857142857,
+          "Miss": 32.291666666666664,
+          "Average": 71.31492454243603
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 54.64102564102564,
+          "Defect Classification": 44.65408805031446,
+          "Defect Description": 60.70287539936102,
+          "Defect Localization": 49.862258953168045,
+          "Defect Analysis": 71.26760563380282,
+          "Object Classification": 82.87671232876713,
+          "Object Analysis": 66.375,
+          "Overkill": 85.33333333333333,
+          "Miss": 5.384615384615388,
+          "Average": 61.48279514377701
+        }
+      },
+      "average": 67.15994431577144,
+      "removed": 0,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "official_invalid_as_wrong": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 77.21995368113116,
+          "Defect Classification": 70.38327526132404,
+          "Defect Description": 71.1340206185567,
+          "Defect Localization": 72.56944444444444,
+          "Defect Analysis": 90.87719298245614,
+          "Object Classification": 97.32142857142857,
+          "Object Analysis": 86.10271903323263,
+          "Overkill": 38.39285714285714,
+          "Miss": 7.167235494880542,
+          "Average": 80.80114779893908
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 58.925298959465756,
+          "Defect Classification": 21.794871794871796,
+          "Defect Description": 39.743589743589745,
+          "Defect Localization": 49.572649572649574,
+          "Defect Analysis": 68.30357142857143,
+          "Object Classification": 81.81818181818181,
+          "Object Analysis": 65.12820512820512,
+          "Overkill": 35.76642335766424,
+          "Miss": 46.38297872340426,
+          "Average": 55.04090977793361
+        },
+        "VisA": {
+          "Anomaly Detection": 75.81845238095238,
+          "Defect Classification": 52.65017667844523,
+          "Defect Description": 63.1578947368421,
+          "Defect Localization": 60.97560975609756,
+          "Defect Analysis": 75.71428571428571,
+          "Object Classification": 91.96428571428571,
+          "Object Analysis": 78.9237668161435,
+          "Overkill": 16.07142857142857,
+          "Miss": 32.291666666666664,
+          "Average": 71.31492454243603
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 54.64102564102564,
+          "Defect Classification": 44.65408805031446,
+          "Defect Description": 60.70287539936102,
+          "Defect Localization": 49.862258953168045,
+          "Defect Analysis": 71.26760563380282,
+          "Object Classification": 82.87671232876713,
+          "Object Analysis": 66.375,
+          "Overkill": 85.33333333333333,
+          "Miss": 5.384615384615388,
+          "Average": 61.48279514377701
+        }
+      },
+      "average": 67.15994431577144,
+      "removed": 0,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "ours_pooled": 66.91810975417283,
+    "n_questions": 9490,
+    "invalid_answers": 0,
+    "label_mismatch_images": 0
+  },
+  "B2_internvl": {
+    "official": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 69.7214279125542,
+          "Defect Classification": 54.35540069686411,
+          "Defect Description": 63.91752577319588,
+          "Defect Localization": 66.31944444444444,
+          "Defect Analysis": 87.36842105263158,
+          "Object Classification": 61.607142857142854,
+          "Object Analysis": 74.24242424242425,
+          "Overkill": 18.918918918918916,
+          "Miss": 41.63822525597269,
+          "Average": 68.21882671132246
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 56.47310206133736,
+          "Defect Classification": 23.175965665236053,
+          "Defect Description": 47.43589743589744,
+          "Defect Localization": 43.58974358974359,
+          "Defect Analysis": 64.73214285714286,
+          "Object Classification": 60.30534351145038,
+          "Object Analysis": 66.66666666666667,
+          "Overkill": 32.35294117647059,
+          "Miss": 54.700854700854705,
+          "Average": 51.76840882678205
+        },
+        "VisA": {
+          "Anomaly Detection": 66.76587301587301,
+          "Defect Classification": 39.92932862190813,
+          "Defect Description": 55.78947368421053,
+          "Defect Localization": 57.142857142857146,
+          "Defect Analysis": 71.78571428571429,
+          "Object Classification": 73.66071428571429,
+          "Object Analysis": 73.74810318664643,
+          "Overkill": 2.2321428571428603,
+          "Miss": 64.23611111111111,
+          "Average": 62.688866317560546
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 54.14102564102564,
+          "Defect Classification": 44.9685534591195,
+          "Defect Description": 48.88178913738019,
+          "Defect Localization": 40.77134986225895,
+          "Defect Analysis": 74.92957746478874,
+          "Object Classification": 69.86301369863014,
+          "Object Analysis": 60.875,
+          "Overkill": 49.66666666666667,
+          "Miss": 42.051282051282044,
+          "Average": 56.34718703760045
+        }
+      },
+      "average": 59.75582222331637,
+      "removed": 8,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "official_invalid_as_wrong": {
+      "per_dataset": {
+        "MVTec-AD": {
+          "Anomaly Detection": 69.80588737201366,
+          "Defect Classification": 54.35540069686411,
+          "Defect Description": 63.91752577319588,
+          "Defect Localization": 66.31944444444444,
+          "Defect Analysis": 87.36842105263158,
+          "Object Classification": 61.607142857142854,
+          "Object Analysis": 74.01812688821752,
+          "Overkill": 18.75,
+          "Miss": 41.63822525597269,
+          "Average": 68.19884986921572
+        },
+        "MVTec-LOCO": {
+          "Anomaly Detection": 56.12983382512813,
+          "Defect Classification": 23.076923076923077,
+          "Defect Description": 47.43589743589744,
+          "Defect Localization": 43.58974358974359,
+          "Defect Analysis": 64.73214285714286,
+          "Object Classification": 60.60606060606061,
+          "Object Analysis": 66.66666666666667,
+          "Overkill": 32.846715328467155,
+          "Miss": 54.8936170212766,
+          "Average": 51.748181151080345
+        },
+        "VisA": {
+          "Anomaly Detection": 66.76587301587301,
+          "Defect Classification": 39.92932862190813,
+          "Defect Description": 55.78947368421053,
+          "Defect Localization": 57.142857142857146,
+          "Defect Analysis": 71.78571428571429,
+          "Object Classification": 73.66071428571429,
+          "Object Analysis": 73.24364723467862,
+          "Overkill": 2.2321428571428603,
+          "Miss": 64.23611111111111,
+          "Average": 62.616801181565144
+        },
+        "GoodsAD": {
+          "Anomaly Detection": 54.14102564102564,
+          "Defect Classification": 44.9685534591195,
+          "Defect Description": 48.88178913738019,
+          "Defect Localization": 40.77134986225895,
+          "Defect Analysis": 74.92957746478874,
+          "Object Classification": 69.86301369863014,
+          "Object Analysis": 60.875,
+          "Overkill": 49.66666666666667,
+          "Miss": 42.051282051282044,
+          "Average": 56.34718703760045
+        }
+      },
+      "average": 59.72775480986542,
+      "removed": 0,
+      "types": [
+        "Anomaly Detection",
+        "Defect Classification",
+        "Defect Description",
+        "Defect Localization",
+        "Defect Analysis",
+        "Object Classification",
+        "Object Analysis"
+      ]
+    },
+    "ours_pooled": 59.909907259458194,
+    "n_questions": 9490,
+    "invalid_answers": 8,
+    "label_mismatch_images": 0
+  }
+}
