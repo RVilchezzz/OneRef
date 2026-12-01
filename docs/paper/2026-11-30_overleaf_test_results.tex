@@ -1,0 +1,116 @@
+% Trechos para colar no artigo do Overleaf (OneRef), com os resultados do teste de 2.000 imagens (29-30/11/2026).
+% Fonte de cada número: results/test/frozen_2026-11-19/ (summary.md, official/, cost/) e
+% results/error_analysis/test_S/traces.md. Tabelas em tabular simples (\hline), sem pacotes extras.
+% Numeração: Tabela VIII já existe no PDF (vazia); IX e X são novas.
+
+% ---------------------------------------------------------------------------------------------------------------
+% TABELA VIII (substitui a tabela vazia)
+\begin{table}[t]
+\centering
+\caption{Teste com 2.000 imagens (9.490 perguntas)}
+\label{tab:teste2000}
+\begin{tabular}{lcccc}
+\hline
+Sistema & M\'edia [IC 95\,\%] & FP & N\~ao det. & McNemar vs S \\
+\hline
+S & 66,9 [65,8; 68,1] & 44,5 & 25,5 & -- \\
+Qwen + esp. & 66,9 [65,7; 68,0] & 49,7 & 20,3 & 0,88 \\
+B3 & 66,9 [65,8; 68,1] & 49,7 & 20,2 & 0,79 \\
+S sem juiz & 64,7 [63,6; 65,8] & 53,7 & 19,2 & $<$ 0,001 \\
+Voto A+B, sem verif. e sem juiz & 64,3 [63,1; 65,4] & 45,0 & 25,6 & $<$ 0,001 \\
+InternVL + esp. & 59,9 [58,9; 61,0] & 28,5 & 49,8 & $<$ 0,001 \\
+Qwen sozinho$^\dagger$ & -- & -- & -- & -- \\
+\hline
+\end{tabular}
+
+\smallskip
+\footnotesize esp.: especialista; FP: falsos positivos (\%); N\~ao det.: defeitos n\~ao detectados (\%).
+$^\dagger$N\~ao executado nesta amostra por limite de tempo; ver Tabela VII (64,5 em 200 imagens) e o desenvolvimento (63,1).
+M\'etrica oficial do MMAD: S 66,8; Qwen + esp. 67,2; B3 67,2; InternVL + esp. 59,8.
+\end{table}
+
+% ---------------------------------------------------------------------------------------------------------------
+% TABELA IX (nova): custo
+\begin{table}[t]
+\centering
+\caption{Custo no teste com 2.000 imagens (RTX 5060 8\,GB, Ollama, modelos de 4 bits)}
+\label{tab:custo}
+\begin{tabular}{lccccc}
+\hline
+Sistema & Chamadas & Cham./perg. & Tokens (M) & Horas GPU & M\'edia \\
+\hline
+Qwen + esp. & 9.490 & 1,00 & 32,9 & 6,1 & 66,9 \\
+InternVL + esp. & 9.490 & 1,00 & 38,4 & 6,0 & 59,9 \\
+B3 & 28.470 & 3,00 & 98,8 & 10,0 & 66,9 \\
+S sem juiz & 24.037 & 2,53 & 86,4 & 14,0 & 64,7 \\
+S & 26.502 & 2,79 & 89,6 & 14,4 & 66,9 \\
+\hline
+\end{tabular}
+
+\smallskip
+\footnotesize Tokens: tokens de entrada. Horas: tempo de parede, um modelo carregado por vez; inclui o especialista (0,45\,h).
+\end{table}
+
+% ---------------------------------------------------------------------------------------------------------------
+% TABELA X (nova): origem dos erros no teste
+\begin{table}[t]
+\centering
+\caption{Origem dos erros do sistema S (teste, 3.114 erros)}
+\label{tab:erros_teste}
+\begin{tabular}{lcc}
+\hline
+Categoria & Teste & Desenv. \\
+\hline
+Nenhum agente acertou & 2.125 (68\,\%) & 66\,\% \\
+Perdida no juiz & 761 (24\,\%) & 26\,\% \\
+Perdida na reabertura & 227 (7\,\%) & 8\,\% \\
+Resposta inv\'alida & 1 (0\,\%) & 0\,\% \\
+\hline
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------------------------------------------
+% IV.F Resultados no conjunto de teste (texto)
+O teste foi executado uma \'unica vez, com a configura\c{c}\~ao congelada, sobre uma amostra estratificada de 2.000
+imagens (9.490 perguntas) da parti\c{c}\~ao de teste, sem sobreposi\c{c}\~ao com o desenvolvimento
+(Tabela~\ref{tab:teste2000}). O sistema completo S obteve 66,9\,\% [65,8; 68,1], exatamente a mesma m\'edia do
+melhor modelo isolado, Qwen + especialista (66,9\,\%; McNemar $p = 0{,}88$), e do voto de mesmo custo B3
+(66,9\,\%; $p = 0{,}79$). Das perguntas em que S e Qwen + especialista discordam, 524 s\~ao acertadas apenas por S
+e 530 apenas pelo Qwen. O crit\'erio de sucesso, portanto, n\~ao \'e atingido. O juiz \'e o \'unico componente com
+ganho significativo: sem ele, S cai para 64,7\,\% ($p < 0{,}001$), e o juiz desloca o compromisso entre falsos
+positivos (53,7 $\rightarrow$ 44,5\,\%) e defeitos n\~ao detectados (19,2 $\rightarrow$ 25,5\,\%). O voto do
+especialista n\~ao altera nenhuma resposta final quando o juiz est\'a ativo, como no desenvolvimento. Por fonte, S
+ganha do Qwen + especialista apenas onde o especialista \'e cego (GoodsAD 62,6 vs 61,2; MVTec LOCO 55,5 vs 55,2) e
+perde nas fontes alinhadas (DS-MVTec 78,3 vs 80,8; VisA 70,7 vs 71,4). O resultado repete o do desenvolvimento
+(66,5 vs 65,9, $p = 0{,}28$) e o do teste com 200 imagens (Tabela VII), agora com dez vezes mais perguntas.
+O custo de S \'e 2,8 vezes o n\'umero de chamadas e 2,4 vezes o tempo de GPU do Qwen + especialista
+(Tabela~\ref{tab:custo}).
+
+% IV.E An\'alise de erros (acr\'escimo para o teste)
+No teste, dos 3.114 erros de S (32,8\,\% das perguntas), em 68\,\% nenhum agente chegou \`a resposta certa, 24\,\% foram
+perdidos no juiz e 7\,\% na reabertura (Tabela~\ref{tab:erros_teste}). Assim, at\'e 32\,\% dos erros eram
+recuper\'aveis por uma orquestra\c{c}\~ao melhor, a mesma propor\c{c}\~ao do desenvolvimento. GoodsAD concentra 37\,\%
+dos erros e MVTec LOCO 26\,\%. A rotulagem manual de 100 falhas (percep\c{c}\~ao, racioc\'inio, orquestra\c{c}\~ao,
+anota\c{c}\~ao) ficou pendente; a planilha est\'a pronta no reposit\'orio.
+
+% V.A Limita\c{c}\~oes
+\textbf{Limita\c{c}\~oes.} (i) O teste usa uma amostra de 2.000 imagens, e n\~ao toda a parti\c{c}\~ao de teste.
+(ii) O baseline Qwen sozinho n\~ao foi executado nessa amostra; ele foi medido no desenvolvimento (63,1\,\%) e no
+teste com 200 imagens (64,5\,\%), e todos os sistemas com o especialista o superam ($p < 10^{-4}$). (iii) As
+abla\c{c}\~oes sobre a forma da evid\^encia do especialista (mapa bruto, mapa calibrado, apenas texto) e o roteamento
+de agentes por subtarefa n\~ao foram executadas. (iv) A rotulagem manual dos erros e a concord\^ancia entre
+avaliadores ficaram pendentes. (v) Os modelos rodam quantizados em 4 bits no Ollama, cuja execu\c{c}\~ao n\~ao \'e
+totalmente determin\'istica, e o desenvolvimento e o teste usaram GPUs diferentes (RTX 3060 e RTX 5060). (vi) O
+juiz foi concebido ap\'os observar o desenvolvimento. Nenhuma dessas limita\c{c}\~oes altera a conclus\~ao
+principal: no teste, S empata com o melhor modelo isolado.
+
+% VI Conclus\~ao
+Sob o protocolo estrito (uma refer\^encia, sem texto adicional, sem ajuste no MMAD), um time sem treinamento de
+modelos de 4B n\~ao supera o melhor modelo isolado do mesmo porte: 66,9\,\% contra 66,9\,\% em 2.000 imagens de teste
+($p = 0{,}88$), e 66,9\,\% para um voto de mesmo custo ($p = 0{,}79$), com 2,8 vezes mais chamadas. O ganho
+multiagente relatado no MMAD n\~ao sobrevive a esse protocolo nessa escala. O que sobrevive \'e o especialista visual
+usado como pista (Qwen sozinho 63,1 $\rightarrow$ 65,9\,\% no desenvolvimento) e o juiz de conflitos (+2,2 pontos sobre
+o voto simples, $p < 0{,}001$); cerca de um ter\c{c}o dos erros restantes tinha a resposta certa em algum agente.
+Trabalhos futuros: um segundo leitor mais forte do mesmo porte, um especialista robusto ao desalinhamento (GoodsAD),
+um juiz calibrado, as abla\c{c}\~oes listadas acima e o protocolo relaxado com v\'arias refer\^encias, relatado
+separadamente.

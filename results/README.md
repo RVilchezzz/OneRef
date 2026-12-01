@@ -18,6 +18,7 @@ table of every system with the frozen aggregation settings (S 66.5, B1 65.9, B3 
 | `2026-11-18_dev_B3/` | Iso-compute vote (Qwen × 3 samples) vs S | B3 65.6, S vs B3 p = 0.14 |
 | `2026-11-18_official_check/` | Does MMAD's official `summary.py` agree with our metric? | Within 0.2 points (S 66.6 official) |
 | `2026-11-19_dev_frozen/` | All systems with the frozen config | The reference dev table |
+| `2026-11-29_dev_dinov2/` | Does the encoder matter? Frozen S with DINOv2 instead of DINOv3 (expert window refitted on dev, `configs/2026-11-29_dev_dinov2.env`), plus "Qwen alone" on dev. Run on an RTX 5060 (`scripts/run_dev_dinov2.ps1`) | No: S 65.9 (v2) vs 66.5 (v3), p = 0.76; Qwen + expert 66.3 vs 65.9. Qwen alone 63.1 (all expert systems beat it, p < 1e-10) |
 
 ## Other folders
 
@@ -29,4 +30,8 @@ table of every system with the frozen aggregation settings (S 66.5, B1 65.9, B3 
 | `figures/dev/` | The five report/slide figures on dev (`scripts/make_figures.py`) |
 | `pipeline_smoke/` | Per-question tables of the first end-to-end smoke runs (Nov 11) |
 
-After the test, `scripts/run_test.sh` writes `test/frozen_2026-11-19/`, `error_analysis/test_S/` and `figures/test/`.
+## The test (2,000 images, 9,490 questions, frozen config, run once on Nov 29–30)
+
+[`test/frozen_2026-11-19/summary.md`](test/frozen_2026-11-19/summary.md): **S 66.9 [65.8, 68.1], B1 (Qwen + expert) 66.9 (p = 0.88), B3 (Qwen × 3) 66.9 (p = 0.79), B2 59.9**. S without judge 64.7 (p = 6e-7). The success test fails: the team ties the best single model.
+Official metric in `test/frozen_2026-11-19/official/`, error traces in `error_analysis/test_S/`, figures in `figures/test/`.
+Run with `scripts/run_test.ps1` on an RTX 5060 8 GB (DINOv3 expert), then `scripts/finalize_test.ps1`: "Qwen alone" was not run on this sample (deadline).

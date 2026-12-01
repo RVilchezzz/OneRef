@@ -1,0 +1,11 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+W1129 21:27:04.103000 23364 .venv\Lib\site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+Loading weights:   0%|          | 0/211 [00:00<?, ?it/s]Loading weights:  40%|███▉      | 84/211 [00:00<00:00, 837.70it/s]Loading weights:  80%|███████▉  | 168/211 [00:00<00:00, 826.86it/s]Loading weights: 100%|██████████| 211/211 [00:00<00:00, 848.06it/s]
+anomaly_discrimination      65.0%
+defect_classification       49.7%
+defect_localization         55.9%
+defect_description          60.3%
+defect_analysis             79.5%
+object_classification       84.6%
+object_analysis             73.3%
+MEAN (7 subtasks)           66.9%  95% CI [65.8%, 68.0%]  n_img=2000

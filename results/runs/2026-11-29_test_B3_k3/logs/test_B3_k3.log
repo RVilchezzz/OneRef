@@ -1,0 +1,8 @@
+anomaly_discrimination      65.0%
+defect_classification       48.5%
+defect_localization         58.1%
+defect_description          59.7%
+defect_analysis             76.7%
+object_classification       87.5%
+object_analysis             73.0%
+MEAN (7 subtasks)           66.9%  95% CI [65.9%, 68.0%]  n_img=2000
