@@ -1,0 +1,602 @@
+% OneRef: artigo final (IA025, Unicamp 2026 S2). Compilar com pdfLaTeX no Overleaf.
+% Todos os números vêm de results/ no repositório (ver o comentário antes de cada tabela).
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{placeins} % \FloatBarrier: nenhuma tabela/figura passa do ponto marcado
+\graphicspath{{figuras/}}
+
+% Espaçamento das tabelas/figuras: mais floats por página e espaços fixos (sem esticar o texto entre eles).
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.5}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{6}
+\setcounter{dbltopnumber}{3}
+\setlength{\floatsep}{8pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{10pt plus 1pt minus 2pt}
+\setlength{\intextsep}{8pt plus 1pt minus 1pt}
+\raggedbottom % o IEEEtran usa \flushbottom, que estica os espaços entre parágrafos quando a coluna fica curta
+
+\begin{document}
+
+\title{OneRef: um sistema multiagente sem treinamento\\para inspeção visual industrial\\com uma única imagem de referência}
+
+% TODO(autores): confirmar a lista e o sobrenome.
+\author{\IEEEauthorblockN{Peter Roque Vilchez, Omar Gálvez Chachayma e Guilherme [Sobrenome]}
+\IEEEauthorblockA{Universidade Estadual de Campinas (Unicamp), Campinas, Brasil}}
+
+\maketitle
+
+\begin{abstract}
+Modelos multimodais de linguagem (MLLMs) podem inspecionar peças industriais a partir de instruções, sem treinamento,
+mas ainda ficam longe de inspetores humanos no benchmark MMAD. Sistemas multiagente relatam ganhos expressivos nesse
+benchmark, porém com protocolos que usam centenas de imagens normais, texto de domínio ou seleção de equipes nas
+próprias respostas. Investigamos quanto desse ganho sobrevive a um protocolo estrito: uma única imagem de
+referência, nenhum texto adicional e nenhum ajuste no conjunto de avaliação. Propomos o OneRef, um fluxo fixo de
+agentes com modelos abertos de até 4B parâmetros executados em uma GPU de notebook: um especialista visual
+(DINOv3 congelado), dois leitores heterogêneos (Qwen3-VL-4B e InternVL3.5-4B), um verificador e um juiz de
+conflitos (Gemma 4 E2B). Em 2.000 imagens de teste (9.490 perguntas), executadas uma única vez com a configuração
+congelada no desenvolvimento, o sistema completo obtém 66,9\,\%, a mesma média do melhor modelo isolado
+(66,9\,\%; McNemar $p = 0{,}88$) e de um voto majoritário de mesmo custo (66,9\,\%; $p = 0{,}79$), com 2,8 vezes
+mais chamadas. O juiz é o único componente com ganho significativo (+2,2 pontos, $p < 0{,}001$), e o especialista
+ajuda como pista textual, não como voto. Um terço dos erros restantes tinha a resposta certa em algum agente.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Sistemas multiagente, modelos multimodais de linguagem, detecção de anomalias industriais, MMAD, DINOv3.
+\end{IEEEkeywords}
+
+% =====================================================================================================
+\section{Introdução}
+
+\subsection{Contextualização}
+Em uma linha de produção que troca de produto com frequência, raramente há tempo ou dados para treinar um detector
+de defeitos para cada peça nova. Muitas vezes, há apenas uma foto de uma peça boa. Os MLLMs abrem outra via: eles
+respondem perguntas sobre uma imagem a partir de instruções, sem treinamento. No MMAD~\cite{mmad}, porém, o melhor
+modelo avaliado pelos autores (GPT-4o) alcança 74,9\,\%, contra 86,7\,\% de inspetores humanos.
+
+\subsection{Problema e pergunta de pesquisa}
+Trabalhos recentes relatam que equipes de agentes reduzem essa distância. O SiGMA~\cite{sigma}, por exemplo,
+chega a 85,2\,\% no MMAD. Esse resultado, contudo, usa até 256 imagens normais por pergunta, texto de domínio do
+próprio MMAD e uma seleção da equipe feita sobre as respostas do benchmark. A nossa pergunta é: \emph{quanto do
+ganho multiagente sobrevive a um protocolo estrito}, com uma única referência, nenhum texto adicional e nenhum
+ajuste no conjunto de avaliação, usando modelos abertos pequenos?
+
+\subsection{Hipótese e critério de sucesso}
+A hipótese é que uma equipe sem treinamento (especialista visual, dois leitores, verificador e juiz) supera, com
+teste de McNemar $p < 0{,}05$ na amostra de teste, (i) o melhor modelo isolado do mesmo porte e (ii) um voto
+majoritário com o mesmo número de chamadas. Um resultado negativo bem medido também é válido: a literatura sobre
+falhas de sistemas multiagente mostra que os ganhos sobre linhas de base simples são frequentemente
+mínimos~\cite{mast}.
+
+\subsection{Contribuições}
+\begin{enumerate}
+\item Um sistema multiagente sem treinamento, com modelos de até 4B parâmetros, avaliado no MMAD sob o protocolo
+estrito, executável em uma GPU de 6--8\,GB.
+\item Linhas de base e ablações pareadas que isolam cada componente sobre as mesmas respostas em cache.
+\item Uma análise de rastros que mostra em que ponto do fluxo as respostas certas se perdem.
+\end{enumerate}
+
+% =====================================================================================================
+\section{Fundamentação teórica}
+
+\subsection{Aprendizado auto-supervisionado e Vision Transformers}
+Os Vision Transformers (ViT)~\cite{vit} dividem a imagem em \emph{patches} e produzem um vetor por patch. A família
+DINO treina esses modelos por auto-destilação, sem rótulos. O DINOv2~\cite{dinov2} e o DINOv3~\cite{dinov3} geram
+características densas que permitem comparar regiões de duas imagens diretamente. A comparação por vizinho mais
+próximo entre patches de uma peça e de peças normais é a base de detectores clássicos como o
+PatchCore~\cite{patchcore}. Aqui ela é feita com uma única referência e sem treinamento.
+
+\subsection{Modelos multimodais de linguagem}
+MLLMs acoplam um codificador visual a um modelo de linguagem e respondem perguntas sobre imagens. Usamos dois
+modelos abertos de famílias diferentes, Qwen3-VL-4B~\cite{qwen3vl} e InternVL3.5-4B~\cite{internvl35}, e o Gemma 4
+E2B~\cite{gemma4} como modelo de texto para verificação e arbitragem.
+
+\subsection{Sistemas multiagente}
+Distinguimos \emph{fluxos de trabalho}, em que o código fixa a ordem dos passos, de \emph{agentes autônomos}, que
+decidem seus próprios passos~\cite{anthropic}. Padrões comuns incluem votação, debate entre
+modelos~\cite{debate} e papéis de verificação~\cite{agentcoder}. A taxonomia MAST~\cite{mast} classifica as falhas
+desses sistemas em especificação, desalinhamento entre agentes e verificação, e recomenda uma ablação por agente.
+
+\subsection{Trabalhos relacionados}
+O MMAD~\cite{mmad} mostra que mapas de detectores clássicos entregues ao MLLM pouco ajudam, enquanto uma máscara
+oráculo do defeito dá grande ganho em discriminação. As entradas do quadro de líderes do MMAD não são todas
+comparáveis: AD-Copilot~\cite{adcopilot} e outros treinam no domínio, o Echo~\cite{echo} injeta conhecimento
+textual e o SiGMA~\cite{sigma} usa muitas referências normais. Sob o protocolo estrito, o Qwen3-VL-8B isolado
+registra 73,9\,\%. Não encontramos um sistema multiagente sem treinamento, com modelos abertos pequenos, avaliado
+sob esse protocolo.
+
+% =====================================================================================================
+\section{Metodologia}
+
+\subsection{Base de dados}
+O MMAD~\cite{mmad} (revisão corrigida de 22/10/2026) reúne 8.366 imagens de 38 categorias e 39.670 perguntas de
+múltipla escolha em sete subtarefas (Tabela~\ref{tab:subtarefas}). As imagens vêm de quatro fontes: MVTec
+AD~\cite{mvtec} (com máscaras DS-MVTec), VisA~\cite{visa}, MVTec LOCO~\cite{loco}, que inclui defeitos lógicos
+(componente ausente ou trocado), e GoodsAD~\cite{goodsad}, com produtos de supermercado fotografados sem alinhamento.
+
+\begin{table}[!t]
+\centering
+\caption{Subtarefas do MMAD}
+\label{tab:subtarefas}
+\begin{tabular}{ll}
+\toprule
+Subtarefa & Objeto da pergunta \\
+\midrule
+Discriminação de anomalias & Presença de defeito \\
+Classificação do defeito & Tipo de defeito \\
+Localização do defeito & Posição do defeito \\
+Descrição do defeito & Aparência do defeito \\
+Análise do defeito & Consequências do defeito \\
+Classificação do objeto & Identidade do objeto \\
+Análise do objeto & Atributos do objeto \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Protocolo experimental}
+A referência de cada pergunta é apenas a primeira imagem normal fornecida pelo MMAD (\texttt{random\_templates[0]}).
+Não usamos as demais referências, nem o arquivo de conhecimento de domínio. Nenhuma resposta do MMAD fora do
+conjunto de desenvolvimento é usada para decisões de projeto.
+
+\subsection{Partição dos dados}
+O conjunto de desenvolvimento tem 10\,\% das imagens (835 imagens, 3.937 perguntas), estratificado por fonte,
+categoria e normal/defeituosa, com semente fixa. Todos os prompts, limiares e pesos foram escolhidos nele. O teste é
+uma amostra estratificada de 2.000 imagens (9.490 perguntas) dos 90\,\% restantes, sem sobreposição com o
+desenvolvimento, executada \emph{uma única vez} com a configuração congelada em 19/11/2026.
+
+\subsection{Arquitetura do sistema proposto}
+O OneRef é um fluxo fixo em Python, não um agente autônomo (Fig.~\ref{fig:arquitetura}). Cada passo roda sobre todo
+o conjunto, grava um estado JSON validado por imagem e libera a GPU antes do próximo. Assim, só um modelo fica
+carregado por vez, e qualquer passo pode ser reagregado sem novas chamadas.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 3mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=6.5mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box, minimum width=55mm] (in) {Peça $I$ + referência $R$ + perguntas};
+\node[box, minimum width=55mm, below=of in] (exp) {Especialista visual (DINOv3 congelado)\\mapa, região 3$\times$3, recorte, escore};
+\node[box, below left=5mm and -24mm of exp, minimum width=25mm] (ra) {Leitor A\\Qwen3-VL-4B};
+\node[box, below right=5mm and -24mm of exp, minimum width=25mm] (rb) {Leitor B\\InternVL3.5-4B};
+\node[box, minimum width=55mm, below=13mm of exp] (ver) {Verificador (regras + Gemma 4 E2B)};
+\node[box, minimum width=55mm, below=of ver] (jud) {Juiz de conflitos (Gemma 4 E2B)};
+\node[box, minimum width=55mm, below=of jud] (agg) {Agregador (voto ponderado)};
+\draw[arr] (in) -- (exp);
+\draw[arr] (exp) -- (ra); \draw[arr] (exp) -- (rb);
+\draw[arr] (ra) -- (ver); \draw[arr] (rb) -- (ver);
+\draw[arr, dashed] (ver.west) to[bend left=40] node[left, font=\scriptsize]{reabertura} (ra.west);
+\draw[arr] (ver) -- (jud);
+\draw[arr] (jud) -- (agg);
+\end{tikzpicture}
+\caption{Arquitetura do OneRef. A reabertura (tracejada) acontece no máximo uma vez, para os dois leitores.}
+\label{fig:arquitetura}
+\end{figure}
+
+\subsubsection{Especialista visual}
+O DINOv3 ViT-B/16~\cite{dinov3}, congelado, extrai características $f_I(p)$ de cada patch $p$ da peça e $f_R(j)$ de
+cada patch $j$ da referência, em $448\times448$ pixels. A anomalia de um patch é a distância ao vizinho mais próximo
+na referência:
+\begin{equation}
+a(p) = 1 - \max_j \cos\big(f_I(p), f_R(j)\big).
+\end{equation}
+O escore da imagem normaliza o pico do mapa com uma janela calibrada no desenvolvimento:
+\begin{equation}
+\hat{s} = \operatorname{clip}\!\left(\frac{\max_p a(p) - 0{,}065}{0{,}265 - 0{,}065},\ 0,\ 1\right).
+\end{equation}
+O mapa fornece também a caixa da região mais quente, um recorte ampliado dessa região e a posição em uma grade
+$3\times3$ (``superior esquerda'' etc.).
+
+\subsubsection{Leitores}
+Cada leitor recebe a referência, a peça, o recorte ampliado e uma pista textual do especialista (região e escore).
+Ele responde cada pergunta com uma única letra, extraída de forma estrita. Uma resposta fora do formato recebe uma
+nova tentativa e, se falhar de novo, conta como erro.
+
+\subsubsection{Verificador}
+Regras determinísticas apontam contradições, por exemplo um leitor que diz ``sem defeito'' quando o especialista vê
+uma diferença forte, ou que escolhe uma localização diferente da região mais quente. O Gemma 4 E2B recebe a
+evidência, as respostas e as regras (como ferramenta) e pode acrescentar perguntas à lista. As perguntas apontadas
+são reabertas uma única vez, com a crítica no prompt.
+
+\subsubsection{Juiz}
+Apenas nas perguntas em que os votantes discordam, o Gemma 4 E2B recebe as duas respostas, as justificativas e o
+resumo do especialista, e escolhe um lado (modo \emph{override}). O raciocínio interno do modelo fica desligado.
+
+\subsubsection{Agregador}
+Sem o juiz, a resposta final é um voto ponderado dos leitores. Na discriminação, o especialista também vota, com
+peso 0,5, limiares por fonte (DS-MVTec 0,7, LOCO 0,7, VisA 0,3) e peso nulo no GoodsAD, onde seu AUROC é de acaso.
+
+\subsection{Implementação}
+O código usa Python e pydantic-ai: os agentes trocam JSON validado por esquemas, e tudo é registrado em JSONL por
+imagem. Os MLLMs são servidos pelo Ollama com quantização de 4 bits e contexto de 8.192 tokens. O desenvolvimento
+rodou em uma RTX 3060 Laptop de 6\,GB, e o teste em uma RTX 5060 de 8\,GB, com os mesmos modelos e a mesma
+configuração. O repositório contém a configuração congelada, os identificadores das partições e os estados de todas
+as execuções.
+
+\subsection{Sistemas de comparação}
+Todos os sistemas usam as mesmas imagens e o mesmo protocolo (Tabela~\ref{tab:sistemas}). B1, B2 e as ablações são
+reagregações do cache de S: veem exatamente as mesmas saídas dos modelos, sem novas chamadas.
+
+\begin{table}[!t]
+\centering
+\caption{Sistemas comparados}
+\label{tab:sistemas}
+\begin{tabular}{lp{5.2cm}}
+\toprule
+Sistema & Descrição \\
+\midrule
+S & OneRef completo \\
+Qwen sozinho & Qwen3-VL-4B sem evidência do especialista \\
+B1: Qwen + esp. & Qwen3-VL-4B com pista e recorte do especialista \\
+B2: InternVL + esp. & InternVL3.5-4B com pista e recorte do especialista \\
+B3 & Qwen + especialista, três amostras ($T = 0{,}7$) e voto majoritário: mesmo custo de S \\
+S sem juiz & S com o juiz desativado \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Métricas e análise estatística}
+Reportamos a exatidão por subtarefa e a média das sete. A discriminação usa exatidão balanceada. Reportamos também
+a taxa de falsos positivos (peças boas chamadas de defeituosas) e a de defeitos não detectados. A métrica oficial do
+MMAD (média por conjunto, respostas inválidas descartadas) foi reimplementada e conferida contra o script original.
+A significância usa o teste exato de McNemar~\cite{mcnemar} sobre as perguntas pareadas, e os intervalos de
+confiança de 95\,\% vêm de 1.000 reamostragens \emph{bootstrap}~\cite{bootstrap} por imagem.
+
+% =====================================================================================================
+\section{Resultados}
+
+\subsection{Avaliação do especialista visual}
+Isolado, o especialista separa bem defeitos estruturais em peças alinhadas e falha onde a comparação com uma única
+referência não basta (Tabela~\ref{tab:especialista}, Fig.~\ref{fig:mapas}). No GoodsAD, sem alinhamento, o AUROC
+é de acaso; no LOCO, os defeitos lógicos não aparecem como diferença local de textura. Substituir o DINOv3 pelo
+DINOv2 em todo o sistema, com a janela recalibrada no desenvolvimento, não muda o resultado (65,9 vs 66,5\,\%,
+$p = 0{,}76$).
+
+% results/expert_eval/dev_dinov3-vitb16_v1/summary.json
+\begin{table}[!t]
+\centering
+\caption{Especialista visual isolado (desenvolvimento)}
+\label{tab:especialista}
+\begin{tabular}{lccc}
+\toprule
+Fonte & Imagens (def.) & AUROC & Pico na máscara (\%) \\
+\midrule
+MVTec AD & 166 (122) & 0,84 & 77,0 \\
+VisA & 215 (120) & 0,78 & 40,8 \\
+MVTec LOCO & 156 (99) & 0,62 & 43,4 \\
+GoodsAD & 296 (166) & 0,51 & 10,2 \\
+\midrule
+Total & 835 (507) & 0,59 & 40,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\setlength{\tabcolsep}{1pt}
+\begin{tabular}{cccl}
+\includegraphics[width=0.27\columnwidth]{mvtec_hit_ref.jpg} &
+\includegraphics[width=0.27\columnwidth]{mvtec_hit_part.jpg} &
+\includegraphics[width=0.27\columnwidth]{mvtec_hit_map.jpg} & \rotatebox{90}{\scriptsize (a) MVTec AD} \\
+\includegraphics[width=0.27\columnwidth]{visa_hit_ref.jpg} &
+\includegraphics[width=0.27\columnwidth]{visa_hit_part.jpg} &
+\includegraphics[width=0.27\columnwidth]{visa_hit_map.jpg} & \rotatebox{90}{\scriptsize (b) VisA} \\
+\includegraphics[width=0.27\columnwidth]{goodsad_miss_ref.jpg} &
+\includegraphics[width=0.27\columnwidth]{goodsad_miss_part.jpg} &
+\includegraphics[width=0.27\columnwidth]{goodsad_miss_map.jpg} & \rotatebox{90}{\scriptsize (c) GoodsAD} \\
+\includegraphics[width=0.27\columnwidth]{loco_miss_ref.jpg} &
+\includegraphics[width=0.27\columnwidth]{loco_miss_part.jpg} &
+\includegraphics[width=0.27\columnwidth]{loco_miss_map.jpg} & \rotatebox{90}{\scriptsize (d) MVTec LOCO} \\
+{\scriptsize Referência} & {\scriptsize Peça} & {\scriptsize Mapa} & \\
+\end{tabular}
+\caption{Mapas de diferenças do especialista visual em imagens de desenvolvimento: acertos em (a) e (b), falhas
+em (c), sem alinhamento, e (d), defeito lógico.}
+\label{fig:mapas}
+\end{figure}
+
+\subsection{Efeito da evidência do especialista}
+Em 82 imagens de desenvolvimento, a pista do especialista elevou o Qwen3-VL-4B de 61,2 para 68,0\,\%
+(Tabela~\ref{tab:pista}), principalmente em localização. Sem a pista, o modelo quase nunca aponta defeito: 2,4\,\%
+de falsos positivos, mas 85,0\,\% de defeitos não detectados. No desenvolvimento completo, o Qwen sozinho obtém
+63,1\,\% e o Qwen + especialista, 65,9\,\% ($p < 10^{-10}$).
+
+% results/compare/2026-11-16_hint/summary.md
+\begin{table}[!t]
+\centering
+\caption{Qwen3-VL-4B com e sem a pista do especialista (desenvolvimento, 82 imagens)}
+\label{tab:pista}
+\begin{tabular}{lcc}
+\toprule
+ & Com pista & Sem pista \\
+\midrule
+Média das 7 subtarefas (\%) & 68,0 & 61,2 \\
+IC 95\,\% & [62,6; 73,6] & [56,3; 66,5] \\
+Falsos positivos (\%) & 52,4 & 2,4 \\
+Defeitos não detectados (\%) & 32,5 & 85,0 \\
+McNemar & \multicolumn{2}{c}{$p = 0{,}12$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Resultados no conjunto de desenvolvimento}
+No desenvolvimento (Tabela~\ref{tab:dev}), S obteve 66,5\,\%, contra 65,9\,\% do B1 ($p = 0{,}28$) e 65,6\,\% do
+B3 ($p = 0{,}14$). S ganha em discriminação, descrição e análise do defeito, e perde em classificação do objeto e
+localização, onde o leitor B é bem mais fraco.
+
+% results/compare/2026-11-19_dev_frozen/summary.md
+\begin{table}[!t]
+\centering
+\caption{Desenvolvimento (835 imagens, 3.937 perguntas): exatidão (\%)}
+\label{tab:dev}
+\begin{tabular}{lcccc}
+\toprule
+Subtarefa & S & B1 & B3 & B2 \\
+\midrule
+Discrim. (balanceada) & 65,0 & 63,2 & 62,3 & 59,0 \\
+Classificação do defeito & 46,1 & 46,5 & 45,9 & 42,2 \\
+Localização do defeito & 53,1 & 55,0 & 55,0 & 50,6 \\
+Descrição do defeito & 61,4 & 58,0 & 58,0 & 55,0 \\
+Análise do defeito & 82,7 & 79,5 & 78,9 & 79,5 \\
+Classificação do objeto & 85,4 & 88,0 & 88,3 & 68,6 \\
+Análise do objeto & 71,7 & 70,7 & 71,0 & 66,2 \\
+\midrule
+Média & \textbf{66,5} & 65,9 & 65,6 & 60,2 \\
+McNemar vs S & -- & 0,28 & 0,14 & $<$ 0,001 \\
+Falsos positivos (\%) & 43,7 & 51,7 & 52,9 & 27,9 \\
+Não detectados (\%) & 26,4 & 21,8 & 22,4 & 54,2 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize B1: Qwen + especialista; B2: InternVL + especialista; B3: Qwen + especialista $\times$ 3.
+\end{table}
+
+\subsection{Resultados no conjunto de teste}
+A Tabela~\ref{tab:teste} e a Fig.~\ref{fig:medias} trazem o resultado principal. S obteve 66,9\,\% [65,8; 68,1],
+exatamente a média do melhor modelo isolado (B1, 66,9\,\%; $p = 0{,}88$) e do voto de mesmo custo (B3, 66,9\,\%;
+$p = 0{,}79$). Das perguntas em que S e B1 discordam, 524 são acertadas apenas por S e 530 apenas por B1. O
+critério de sucesso não é atingido. Na métrica oficial do MMAD, S fica em 66,8\,\%, e B1 e B3 em 67,2\,\%. O
+resultado repete o do desenvolvimento e o de um teste preliminar de 200 imagens (S 70,1; B1 70,3; B3 69,7; Qwen
+sozinho 64,5), agora com dez vezes mais perguntas.
+
+% results/test/frozen_2026-11-19/summary.md e official/summary.md
+\begin{table}[!t]
+\centering
+\caption{Teste com 2.000 imagens (9.490 perguntas)}
+\label{tab:teste}
+\begin{tabular}{lcccc}
+\toprule
+Sistema & Média [IC 95\,\%] & FP & Não det. & McNemar \\
+\midrule
+S & \textbf{66,9} [65,8; 68,1] & 44,5 & 25,5 & -- \\
+B1: Qwen + esp. & 66,9 [65,7; 68,0] & 49,7 & 20,3 & 0,88 \\
+B3 & 66,9 [65,8; 68,1] & 49,7 & 20,2 & 0,79 \\
+S sem juiz & 64,7 [63,6; 65,8] & 53,7 & 19,2 & $<$ 0,001 \\
+B2: InternVL + esp. & 59,9 [58,9; 61,0] & 28,5 & 49,8 & $<$ 0,001 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize FP: falsos positivos (\%); Não det.: defeitos não detectados (\%); McNemar: S vs o sistema.
+O Qwen sozinho não foi executado nesta amostra (Seção~\ref{sec:limitacoes}).
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{means.png}
+\caption{Média das sete subtarefas com IC de 95\,\%: teste em cor, desenvolvimento em cinza. Linhas tracejadas:
+referências externas (Qwen3-VL-8B, GPT-4o, humanos~\cite{mmad}).}
+\label{fig:medias}
+\end{figure}
+
+Por fonte (Fig.~\ref{fig:fontes}), S só supera o B1 onde o especialista é cego: GoodsAD (62,6 vs 61,2) e MVTec LOCO
+(55,5 vs 55,2). Ele perde nas fontes alinhadas, DS-MVTec (78,3 vs 80,8) e VisA (70,7 vs 71,4). A linha MVTec-AD
+tem poucas perguntas na amostra e deve ser lida com cuidado. Por subtarefa, o padrão do desenvolvimento se mantém:
+S ganha em análise (+3,0), classificação (+1,4) e descrição do defeito (+0,6), e perde em classificação do objeto
+($-3{,}0$) e localização ($-2{,}4$).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{sources.png}
+\caption{Média por fonte e sistema no teste (melhor de cada linha em negrito).}
+\label{fig:fontes}
+\end{figure}
+
+\subsection{Estudo de ablação}
+As ablações são reagregações do mesmo cache, sem novas chamadas (Tabela~\ref{tab:ablacao}, Fig.~\ref{fig:ablacoes}).
+O juiz é o único componente com ganho significativo, no desenvolvimento e no teste. Ele também desloca o
+compromisso entre os dois tipos de erro (Fig.~\ref{fig:compromisso}): sem o juiz, os falsos positivos sobem para
+53,7\,\% e os defeitos não detectados caem para 19,2\,\%. Com o juiz ativo, o voto do especialista não altera
+nenhuma resposta final. O verificador corrige quase tanto quanto estraga: no desenvolvimento, 281 respostas passam
+a certas e 173 a erradas, e a diferença não é significativa ($p = 0{,}26$).
+
+% dev: results/compare/2026-11-19_dev_frozen ; teste: results/test/frozen_2026-11-19
+\begin{table}[!t]
+\centering
+\caption{Estudo de ablação: média (\%) e McNemar vs S}
+\label{tab:ablacao}
+\begin{tabular}{lcccc}
+\toprule
+\multirow{2}{*}{Variante} & \multicolumn{2}{c}{Desenv.} & \multicolumn{2}{c}{Teste} \\
+ & Média & $p$ & Média & $p$ \\
+\midrule
+S & 66,5 & -- & 66,9 & -- \\
+S sem juiz & 64,6 & 0,009 & 64,7 & $<$ 0,001 \\
+Voto A+B, sem verif. e juiz & 64,4 & 0,001 & 64,3 & $<$ 0,001 \\
+S sem voto do especialista & 66,5 & 1,0 & 66,9 & 1,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{ablations.png}
+\caption{Ablações de S no teste, com IC de 95\,\% e McNemar vs S.}
+\label{fig:ablacoes}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\columnwidth]{tradeoff.png}
+\caption{Falsos positivos e defeitos não detectados por sistema na discriminação (teste). Quanto mais perto do canto
+inferior esquerdo, melhor.}
+\label{fig:compromisso}
+\end{figure}
+
+\subsection{Análise de erros}
+A análise de rastros segue cada pergunta errada por S ao longo dos passos (Tabela~\ref{tab:erros},
+Fig.~\ref{fig:erros}). No teste, dos 3.114 erros (32,8\,\% das perguntas), 68\,\% não foram acertados por nenhum
+agente em nenhum momento, 24\,\% foram perdidos no juiz e 7\,\% na reabertura. Até 32\,\% dos erros eram, portanto,
+recuperáveis por uma orquestração melhor, a mesma proporção do desenvolvimento. Na taxonomia MAST~\cite{mast}, essas
+perdas correspondem a desalinhamento entre agentes e a falhas de verificação. O GoodsAD concentra 37\,\% dos erros
+e o MVTec LOCO 26\,\%. A rotulagem manual de 100 falhas (percepção, raciocínio, orquestração, anotação) ficou como
+trabalho futuro.
+
+% results/error_analysis/test_S/traces.md ; dev: results/error_analysis/dev_S_frozen
+\begin{table}[!t]
+\centering
+\caption{Origem dos erros do sistema S}
+\label{tab:erros}
+\begin{tabular}{lcc}
+\toprule
+Categoria & Teste (3.114) & Desenv. (1.316) \\
+\midrule
+Nenhum agente acertou & 2.125 (68\,\%) & 66\,\% \\
+Perdida no juiz & 761 (24\,\%) & 26\,\% \\
+Perdida na reabertura & 227 (7\,\%) & 8\,\% \\
+Resposta inválida & 1 (0\,\%) & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{errors.png}
+\caption{Origem dos erros de S no teste, por fonte.}
+\label{fig:erros}
+\end{figure}
+
+\subsection{Custo}
+O custo vem da telemetria das execuções de teste (Tabela~\ref{tab:custo}). S faz 2,8 vezes mais chamadas que o B1 e
+usa 2,4 vezes mais tempo de GPU, para a mesma exatidão. Os dois leitores dominam o tempo de S (5,7 e 5,5\,h); o
+especialista leva 0,45\,h, o verificador 0,5\,h, as reaberturas 1,9\,h e o juiz, acionado em 1.491 das 2.000
+imagens, 0,5\,h.
+
+% results/test/frozen_2026-11-19/cost/summary.md
+\begin{table}[!t]
+\centering
+\caption{Custo no teste (2.000 imagens, RTX 5060 8\,GB)}
+\label{tab:custo}
+\begin{tabular}{lcccc}
+\toprule
+Sistema & Chamadas & Cham./perg. & Horas GPU & Média \\
+\midrule
+B1: Qwen + esp. & 9.490 & 1,00 & 6,1 & 66,9 \\
+B2: InternVL + esp. & 9.490 & 1,00 & 6,0 & 59,9 \\
+B3 & 28.470 & 3,00 & 10,0 & 66,9 \\
+S sem juiz & 24.037 & 2,53 & 14,0 & 64,7 \\
+S & 26.502 & 2,79 & 14,4 & 66,9 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize Horas: tempo de parede, um modelo carregado por vez, incluindo o especialista.
+\end{table}
+
+% =====================================================================================================
+\section{Discussão}
+Quatro fatores explicam por que a equipe não supera um único modelo nesta escala. Primeiro, o segundo leitor é bem
+mais fraco (7,0 pontos no teste), e a heterogeneidade só ajuda quando o juiz consegue escolher o lado certo.
+Segundo, o verificador baseado em opinião de um modelo pequeno corrige quase tanto quanto estraga. Terceiro, o
+especialista contribui pela pista que dá aos leitores, não pelo voto. Quarto, os pontos cegos do especialista
+(GoodsAD sem alinhamento e defeitos lógicos do LOCO) continuam difíceis para todos os agentes.
+
+A heterogeneidade existe: o oráculo de S e B1 (pelo menos um dos dois certo) chega a 72,8\,\% no teste, contra
+66,9\,\% de cada um. Mas repetir o mesmo modelo não acrescenta nada (B3 = B1), e o juiz recupera só parte dessa
+diferença. O ganho potencial está na arbitragem, não em mais chamadas.
+
+Em relação aos 85,2\,\% do SiGMA~\cite{sigma}, removemos quatro vantagens: até 256 imagens normais por pergunta, o
+texto de domínio do MMAD, a seleção da equipe sobre as respostas do benchmark e modelos de cerca de 9B. Nossos
+resultados indicam que, sem elas, o ganho multiagente desaparece em modelos de 4B.
+
+\subsection{Limitações}
+\label{sec:limitacoes}
+(i) O teste usa uma amostra de 2.000 imagens, e não toda a partição de teste. (ii) O Qwen sozinho não foi executado
+nessa amostra por limite de tempo; ele foi medido no desenvolvimento (63,1\,\%) e no teste de 200 imagens
+(64,5\,\%), e todos os sistemas com o especialista o superam ($p < 10^{-4}$). (iii) As ablações sobre a forma da
+evidência do especialista (mapa bruto, mapa calibrado, só texto) e o roteamento de agentes por subtarefa não foram
+executadas. (iv) A rotulagem manual dos erros e a concordância entre avaliadores ficaram pendentes. (v) Os modelos
+rodam quantizados em 4 bits no Ollama, cuja execução não é totalmente determinística, e o desenvolvimento e o teste
+usaram GPUs diferentes. (vi) O juiz foi concebido após observar o desenvolvimento, antes do congelamento. Nenhuma
+dessas limitações altera a conclusão principal: no teste, S empata com o melhor modelo isolado.
+
+% =====================================================================================================
+\section{Conclusão}
+Sob o protocolo estrito (uma referência, sem texto adicional, sem ajuste no MMAD), uma equipe sem treinamento de
+modelos de 4B não supera o melhor modelo isolado do mesmo porte: 66,9 contra 66,9\,\% em 2.000 imagens de teste
+($p = 0{,}88$), e 66,9\,\% para um voto de mesmo custo ($p = 0{,}79$), com 2,8 vezes mais chamadas. O ganho
+multiagente relatado no MMAD não sobrevive a esse protocolo nesta escala. Sobrevivem o especialista visual usado como
+pista (Qwen sozinho 63,1 $\rightarrow$ 65,9\,\% no desenvolvimento) e o juiz de conflitos (+2,2 pontos sobre o voto
+simples), e cerca de um terço dos erros restantes tinha a resposta certa em algum agente. Como trabalhos futuros,
+propomos um segundo leitor mais forte do mesmo porte, um especialista robusto ao desalinhamento, um juiz calibrado,
+as ablações listadas acima e o protocolo relaxado com várias referências, relatado separadamente.
+
+% =====================================================================================================
+% Nenhuma tabela/figura pendente vai para o meio das referências.
+\FloatBarrier
+\begin{thebibliography}{99}
+\bibitem{mmad} X. Jiang \emph{et al.}, ``MMAD: A comprehensive benchmark for multimodal large language models in
+industrial anomaly detection,'' em \emph{Proc. ICLR}, 2025.
+\bibitem{sigma} Zhang \emph{et al.}, ``Is in-domain training enough for fine-grained industrial anomaly
+understanding?'' arXiv:2610.12310, 2026.
+\bibitem{mast} M. Cemri \emph{et al.}, ``Why do multi-agent LLM systems fail?'' em \emph{Proc. NeurIPS}, 2025.
+\bibitem{vit} A. Dosovitskiy \emph{et al.}, ``An image is worth 16x16 words: Transformers for image recognition at
+scale,'' em \emph{Proc. ICLR}, 2021.
+\bibitem{dinov2} M. Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,''
+\emph{Trans. Mach. Learn. Res.}, 2024.
+\bibitem{dinov3} O. Siméoni \emph{et al.}, ``DINOv3,'' arXiv:2508.10104, 2025.
+\bibitem{patchcore} K. Roth \emph{et al.}, ``Towards total recall in industrial anomaly detection,'' em
+\emph{Proc. CVPR}, 2022.
+\bibitem{qwen3vl} Qwen Team, ``Qwen3-VL,'' 2025. [Online]. Disponível: \url{https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct}
+\bibitem{internvl35} W. Wang \emph{et al.}, ``InternVL3.5: Advancing open-source multimodal models in versatility,
+reasoning, and efficiency,'' arXiv:2508.18265, 2025.
+\bibitem{gemma4} Google DeepMind, ``Gemma 4,'' 2026. [Online]. Disponível: \url{https://ai.google.dev/gemma}
+\bibitem{anthropic} Anthropic, ``Building effective agents,'' 2024. [Online]. Disponível:
+\url{https://www.anthropic.com/research/building-effective-agents}
+\bibitem{debate} Y. Du \emph{et al.}, ``Improving factuality and reasoning in language models through multiagent
+debate,'' em \emph{Proc. ICML}, 2024.
+\bibitem{agentcoder} D. Huang \emph{et al.}, ``AgentCoder: Multi-agent code generation with effective testing and
+self-optimisation,'' arXiv:2312.13010, 2023.
+\bibitem{adcopilot} Jiang \emph{et al.}, ``AD-Copilot,'' arXiv:2603.13779, 2026.
+\bibitem{echo} Chen \emph{et al.}, ``Can multimodal large language models be guided to improve industrial anomaly
+detection?'' arXiv:2501.15795, 2025.
+\bibitem{mvtec} P. Bergmann \emph{et al.}, ``MVTec AD: A comprehensive real-world dataset for unsupervised anomaly
+detection,'' em \emph{Proc. CVPR}, 2019.
+\bibitem{loco} P. Bergmann \emph{et al.}, ``Beyond dents and scratches: Logical constraints in unsupervised anomaly
+detection and localization,'' \emph{Int. J. Comput. Vis.}, 2022.
+\bibitem{visa} Y. Zou \emph{et al.}, ``SPot-the-difference self-supervised pre-training for anomaly detection and
+segmentation,'' em \emph{Proc. ECCV}, 2022.
+\bibitem{goodsad} J. Zhang \emph{et al.}, ``PKU-GoodsAD: A supermarket goods dataset for unsupervised anomaly
+detection and segmentation,'' arXiv:2307.04956, 2023.
+\bibitem{mcnemar} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or
+percentages,'' \emph{Psychometrika}, vol. 12, pp. 153--157, 1947.
+\bibitem{bootstrap} B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \emph{Ann. Statist.}, vol. 7,
+pp. 1--26, 1979.
+\end{thebibliography}
+
+\end{document}
