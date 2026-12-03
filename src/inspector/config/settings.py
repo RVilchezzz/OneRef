@@ -62,6 +62,10 @@ class Settings(BaseSettings):
         "--enable-auto-tool-choice", "--tool-call-parser", "hermes",  # needed by the critic's tool
     ]
     vllm_startup_timeout_s: int = 900
+    # A server that exits during start-up (e.g. CUDA out of memory right after the previous pass) is
+    # started again, after a wait that lets the GPU memory be released.
+    vllm_start_retries: int = 2
+    vllm_retry_wait_s: int = 30
     # Hosted API per agent, e.g. ONEREF_REMOTE='{"reader_a":{"base_url":"https://api.x.ai/v1","api_key":"...","model":"grok-..."}}'
     # Roles: reader_a, reader_b, critic. A listed role skips vLLM entirely (nothing on the GPU).
     remote: dict[str, dict[str, str]] = {}
@@ -113,6 +117,10 @@ class Settings(BaseSettings):
     judge_weight: float = 1.0
     # Extra request body for the judge, like critic_extra_body (Gemma 4 in Ollama: {"reasoning_effort": "none"}).
     judge_extra_body: dict[str, Any] = {}
+    # LLM aggregator (optional): a text-only model settles the questions where the weighted vote is not
+    # unanimous (readers, expert, judge disagree); unanimous questions and model failures keep the vote.
+    aggregator_model: str | None = None
+    aggregator_extra_body: dict[str, Any] = {}
 
     # ---- critic ------------------------------------------------------------
     # Rule "discrimination=No but the image has defect-localization questions" depends on the
@@ -122,6 +130,9 @@ class Settings(BaseSettings):
     # Extra JSON fields sent with every critic request, e.g. '{"reasoning_effort": "none"}' to turn off
     # the "thinking" mode that Gemma 4 has on by default in Ollama (slow, and truncated at max_new_tokens).
     critic_extra_body: dict[str, Any] = {}
+    # False: the critic gets the rule findings in its prompt only, no tool. For vLLM with Qwen3-VL-4B, which
+    # answered {"error": ...} on 50/50 images with the tool offered next to JSON output.
+    critic_use_tool: bool = True
 
     # ---- telemetry ---------------------------------------------------------
     use_logfire: bool = False                         # optional; JSONL is always on

@@ -12,34 +12,31 @@ protocol (1 reference, no added text, no tuning on MMAD)? **Success:** the full 
 p < 0.05, both the best single reader with the same evidence (B1 = Qwen + expert) and an equal-cost majority vote (B3).
 A well-measured negative result is also valid.
 
-## Status and results (Nov 25)
+## Status and results (Nov 30)
 
-**Answer:** under the strict protocol, the team of agents does **not** beat one reader that gets the same evidence.
-What helps is the visual expert's evidence. Test, 200 stratified images (952 questions), run once with the config
-frozen on Nov 19 ([`results/test/test200_2026-11-25/summary.md`](results/test/test200_2026-11-25/summary.md)):
+**Answer:** under the strict protocol, the team of agents does **not** beat the best single model with the same
+evidence. The frozen 4B test covered 2,000 images (9,490 questions):
 
 | System (4B, local) | Mean of 7 subtasks [95 % CI] | McNemar vs S |
 |---|---|---|
-| **S**: expert + Qwen + InternVL + verifier + judge | **70.1** [66.9, 73.2] | — |
-| B1, Qwen + expert (hint and crop) | 70.3 [67.0, 73.5] | 44 vs 44 questions, p = 1.0 |
-| S without the judge | 68.7 [65.0, 72.1] | p = 0.47 |
-| Qwen alone, no expert | 64.5 [61.5, 67.6] | p < 0.001 |
-| InternVL + expert | 62.6 [59.3, 65.9] | p < 0.001 |
-| B3, Qwen + expert ×3 samples, majority vote (equal compute) | 69.7 [66.3, 72.8] | 48 vs 42 questions, p = 0.60 |
+| **S**: expert + Qwen + InternVL + verifier + judge | **66.9** [65.8, 68.1] | — |
+| B1, Qwen + expert (hint and crop) | 66.9 [65.7, 68.0] | p = 0.88 |
+| B2, InternVL + expert | 59.9 [58.9, 61.0] | p = 1e-66 |
+| B3, Qwen + expert ×3 samples, majority vote (equal compute) | 66.9 [65.8, 68.1] | p = 0.79 |
+| S without the judge | 64.7 | p = 6e-7 |
 
-- The expert's evidence adds +5.8 points to Qwen (p < 0.001); the team adds nothing on top (−0.2, p = 1.0).
-- S makes fewer false alarms (48 % vs 53 % of good parts) with the same missed defects (18 % vs 17 %).
-- Dev (835 images) showed the same picture: S 66.5, Qwen + expert 65.9 (p = 0.28), B3 65.6
-  ([`results/compare/2026-11-19_dev_frozen/summary.md`](results/compare/2026-11-19_dev_frozen/summary.md)).
-- S does not beat the equal-compute vote B3 either (70.1 vs 69.7, p = 0.60). The 2,000-image test is planned for the article.
-  The protocol change was written before any test answer: [`docs/reports/2026-11-25_test_protocol_change.md`](docs/reports/2026-11-25_test_protocol_change.md).
+- The success test fails: S ties both B1 and B3. The conflict judge is the only component with a significant gain.
+- The expert helps through its hint (Qwen alone scored 63.1 on dev and 64.5 on the 200-image test); its vote adds no
+  final answers once the judge is on.
+- Full results, ablations, and limitations: [`docs/reports/final_report.md`](docs/reports/final_report.md) and
+  [`results/README.md`](results/README.md).
 
 | | |
 |---|---|
 | Frozen config | [`configs/2026-11-19_frozen.env`](configs/2026-11-19_frozen.env) |
 | Test driver | [`scripts/run_test200.sh`](scripts/run_test200.sh) (200 images) · [`scripts/run_test.sh`](scripts/run_test.sh) (2,000) |
-| Code | 50 GPU-free tests pass; `Colab/` is an identical copy |
-| 8B version | Not part of the IA025 results; template [`configs/2026-11-19_8B_colab_template.env`](configs/2026-11-19_8B_colab_template.env) |
+| Code | GPU-free tests; `Colab/` mirrors `src/inspector/` |
+| 8B profile | Separate Colab L4 dev profile (DINOv3, FP8); it does not change the frozen 4B test: [`configs/2026-11-19_8B_colab_template.env`](configs/2026-11-19_8B_colab_template.env), [`Colab/README.md`](Colab/README.md) |
 
 ## How it works
 
@@ -66,7 +63,7 @@ error. Every call is logged per image in `outputs/<run>/telemetry.jsonl`.
 
 ```bash
 uv sync                                              # or: python -m venv .venv && pip install -e .
-PYTHONPATH=src .venv/bin/python -m pytest -q tests   # 50 GPU-free tests
+PYTHONPATH=src .venv/bin/python -m pytest -q tests   # GPU-free tests
 PYTHONPATH=src .venv/bin/python -m inspector.main --split dev --limit 5 --mock --run-name mock01
 ```
 
@@ -86,7 +83,7 @@ PYTHONPATH=src .venv/bin/python scripts/compare_runs.py S=outputs/try01
 | Path | Content |
 |---|---|
 | [`src/inspector/`](src/inspector/) | The package: `main.py` (CLI), `config/settings.py` (every `ONEREF_*` setting), `schemas/`, `agents/` (expert, readers, critic, judge, aggregator, pydantic-ai plumbing, mocks), `orchestrator/` (pass list + pass runner with per-image cache), `utils/` (metrics, splits, telemetry) |
-| [`tests/`](tests/) | `test_workflow.py` (GPU-free, mock models) and `test_llm_connection.py` (live endpoint check) |
+| [`tests/`](tests/) | `test_workflow.py` and `test_check_run.py` (GPU-free) plus `test_llm_connection.py` (live endpoint check) |
 | [`configs/`](configs/) | One `.env` per run, dated. **`2026-11-19_frozen.env`** = the 4B system S for the test; `2026-11-19_8B_colab_template.env` = the 8B starting point |
 | [`scripts/`](scripts/) | Everything outside the pipeline (table below) |
 | [`data/splits/`](data/splits/) | Dev and test image ids (`dev_ids.json`, `test_ids.json`, `test_sample2000_ids.json`). `data/MMAD/` (images) is gitignored |

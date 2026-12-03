@@ -11,6 +11,7 @@ from inspector.agents.aggregator import Aggregator
 from inspector.agents.conflict_judge import ConflictJudge, conflicts
 from inspector.agents.critic_verifier import CriticVerifier, cell_in_text
 from inspector.agents.llm import make_model, make_role_model
+from inspector.agents.llm_aggregator import LLMAggregator
 from inspector.agents.mock import MockExpert
 from inspector.agents.reader_mllm import ReaderMLLM
 from inspector.config.settings import Settings
@@ -20,7 +21,7 @@ from inspector.schemas.agent_outputs import ReaderOutput, VisualExpertOutput
 from inspector.schemas.mmad import Question, Sample, SubTask, load_mmad, parse_subtask
 from inspector.schemas.state import InspectionState
 from inspector.utils import metrics
-from inspector.utils.splits import make_split, sample_per_source, stratified_subsample
+from inspector.utils.splits import make_split, sample_per_source, stratified_subsample, tier_order
 from inspector.utils.telemetry import Telemetry
 
 
@@ -187,6 +188,54 @@ def test_reader_accepts_schema_echo_of_internvl():
     assert ReaderAnswer.model_validate({"selected_option": "A", "confidence": 0.5, "properties": {"x": 1}}).selected_option == "A"
 
 
+def test_reader_accepts_answer_and_rationale_keys_of_qwen_on_vllm():
+    st = mk_state()
+    st.questions = st.questions[:1]
+    model, calls = scripted('{"answer": "B", "confidence": 0.95, "rationale": "hole"}')
+    st, rec = run_reader(model, st)
+    a = st.reader_a_responses[st.questions[0].id]
+    assert (a.selected_option, a.brief_rationale, len(calls)) == ("B", "hole", 1)
+    from inspector.schemas.agent_outputs import ReaderAnswer
+    both = ReaderAnswer.model_validate({"selected_option": "A", "answer": "B", "confidence": 0.5})
+    assert both.selected_option == "A"  # the schema key wins
+
+
+def test_failed_reopen_keeps_the_first_answer():
+    st = mk_state()
+    q0, q1 = st.questions
+    st.visual_evidence = expert(0.9, "top right")
+    st.reader_a_responses = {q0.id: ans(q0.id, "B"), q1.id: None}
+    st.reader_b_responses = {q0.id: ans(q0.id, "A"), q1.id: ans(q1.id, "B")}
+    st = CriticVerifier(Settings())._run(st, {})
+    r = ReaderMLLM(Settings(), "m", "reader_a_reopen", reopen=True, model=scripted("garbage")[0])
+    r.image_parts = lambda s: []
+    r.load()
+    try:
+        st = r._run(st, rec := {})
+    finally:
+        r.unload()
+    assert st.reader_a_responses[q0.id].selected_option == "B" and st.reader_a_responses[q1.id] is None
+    assert all("error" in c for c in rec["calls"])  # the failure stays visible in the log
+
+
+def test_critic_without_tool_sends_no_tool_and_does_not_mention_it():
+    seen = []
+
+    def fn(messages, info):
+        seen.append((info.function_tools, str(messages)))
+        return ModelResponse(parts=[TextPart('{"is_valid": true, "conflict_detected": false}')])
+
+    st = mk_state()
+    c = CriticVerifier(Settings(critic_use_tool=False), model=FunctionModel(fn))
+    c.image_parts = lambda s: []
+    c.load()
+    try:
+        c._run(st, rec := {})
+    finally:
+        c.unload()
+    assert seen[0][0] == [] and "run_consistency_rules" not in seen[0][1] and "llm" in rec
+
+
 def test_reader_agent_gives_none_after_retries():
     model, _ = scripted("not json at all")
     st, rec = run_reader(model, mk_state())
@@ -294,11 +343,37 @@ def test_llm_critic_failure_keeps_rules_verdict():
     assert st.critic_verdict.reopen_questions == [q0.id] and "llm_error" in rec
 
 
+def test_llm_critic_server_error_keeps_rules_verdict():
+    """A 5xx from the server (Ollama: "token repeat limit reached") must not crash the pass."""
+    from pydantic_ai.exceptions import ModelServerError
+
+    def boom(messages, info):
+        raise ModelServerError("gemma4:e2b", "prediction aborted, token repeat limit reached")
+
+    st = mk_state()
+    st.visual_evidence = expert(0.9, "top right")
+    q0, q1 = st.questions
+    st.reader_a_responses = st.reader_b_responses = {q0.id: ans(q0.id, "B"), q1.id: ans(q1.id, "B")}
+    critic = CriticVerifier(Settings(), model=FunctionModel(boom))
+    critic.image_parts = lambda s: []
+    critic.load()
+    st = critic._run(st, rec := {})
+    critic.unload()
+    assert st.critic_verdict.reopen_questions == [q0.id] and "ModelServerError" in rec["llm_error"]
+
+
 def test_critic_extra_body_reaches_model_settings():
     off = CriticVerifier(Settings(), model=scripted("x")[0]).build(scripted("x")[0])
     assert "extra_body" not in (off.model_settings or {})
     s = Settings(critic_extra_body={"reasoning_effort": "none"})
     on = CriticVerifier(s, model=scripted("x")[0]).build(scripted("x")[0])
+    assert on.model_settings["extra_body"] == {"reasoning_effort": "none"}
+
+
+def test_judge_extra_body_reaches_model_settings():
+    m = scripted("x")[0]
+    assert "extra_body" not in (ConflictJudge(Settings(judge_model="j"), model=m).build(m).model_settings or {})
+    on = ConflictJudge(Settings(judge_model="j", judge_extra_body={"reasoning_effort": "none"}), model=m).build(m)
     assert on.model_settings["extra_body"] == {"reasoning_effort": "none"}
 
 
@@ -327,6 +402,22 @@ def test_aggregator_expert_votes_on_discrimination_and_none_if_no_votes():
     st = Aggregator(Settings(expert_weight_discrimination=2.0))._run(st, {})
     assert st.final_answers[q0.id].selected_option == "A"  # expert "Yes" (weight 2) outvotes reader "No" (1)
     assert st.final_answers[q1.id].selected_option is None
+
+
+def test_aggregator_expert_vote_per_source():
+    st = mk_state()
+    q0, _ = st.questions
+    st.visual_evidence = expert(0.6)
+    st.reader_a_responses = {q0.id: ans(q0.id, "B")}
+    st.reader_b_responses = {}
+    s = Settings(expert_weight_discrimination=2.0)
+    assert Aggregator(s)._run(st.model_copy(deep=True), {}).final_answers[q0.id].selected_option == "A"
+    st.source = "GoodsAD"
+    off = Settings(expert_weight_discrimination=2.0, expert_weight_by_source={"GoodsAD": 0})
+    assert Aggregator(off)._run(st.model_copy(deep=True), {}).final_answers[q0.id].selected_option == "B"
+    hi = Settings(expert_weight_discrimination=2.0, expert_threshold_by_source={"GoodsAD": 0.7})
+    out = Aggregator(hi)._run(st.model_copy(deep=True), {}).final_answers[q0.id]
+    assert out.selected_option == "B" and out.votes["B"] == 3.0  # 0.6 < 0.7: expert says "no defect" too
 
 
 # ---- metrics -----------------------------------------------------------------
@@ -392,6 +483,36 @@ def test_judge_must_pick_a_candidate_and_sees_only_candidates():
     assert len(calls) == 2
 
 
+def test_llm_aggregator_decides_only_contested_questions_and_falls_back():
+    st = mk_state()
+    q0, q1 = st.questions
+    st.reader_a_responses = {q0.id: ans(q0.id, "A"), q1.id: ans(q1.id, "B", 0.9)}
+    st.reader_b_responses = {q0.id: ans(q0.id, "A"), q1.id: ans(q1.id, "C", 0.5)}
+    st.judge_answers = {q1.id: ans(q1.id, "C", 0.7)}
+    # "A" is offered by the question but is no candidate -> ModelRetry -> "C"
+    model, calls = scripted('{"selected_option": "A", "confidence": 0.8}', '{"selected_option": "C", "confidence": 0.8}')
+    agg = LLMAggregator(Settings(aggregator_model="m"), model=model)
+    assert [q.id for q, _, _ in agg.contested(st)] == [q1.id]   # q0 is unanimous: no LLM call
+    agg.load()
+    try:
+        out = agg._run(st.model_copy(deep=True), rec := {})
+    finally:
+        agg.unload()
+    assert out.final_answers[q0.id].selected_option == "A" and out.final_answers[q1.id].selected_option == "C"
+    assert len(calls) == 2 and rec["llm_decided"] == [q1.id]
+    prompt = rec["calls"][0]["prompt"]
+    assert "Senior inspector" in prompt and "B. top right" in prompt and "A. top left" not in prompt
+    # model failure: the weighted vote stands (judge_mode "off" here, B has the higher confidence on a tie)
+    bad, _ = scripted("not json", "not json", "not json", "not json")
+    agg = LLMAggregator(Settings(aggregator_model="m", judge_mode="off"), model=bad)
+    agg.load()
+    try:
+        out = agg._run(st.model_copy(deep=True), {})
+    finally:
+        agg.unload()
+    assert out.final_answers[q1.id].selected_option == "B"
+
+
 def test_optional_passes_built_only_when_configured(tmp_path):
     names = lambda s: [st.name for st in build_steps(s, tmp_path, mock=True)]  # noqa: E731
     assert "3b_reader_c" not in names(Settings()) and "6b_judge" not in names(Settings())
@@ -406,6 +527,13 @@ def test_full_mock_pipeline_with_third_reader_and_judge(tmp_path):
     out = PassRunner(tmp_path, Telemetry(tmp_path / "t.jsonl")).run(build_steps(s, tmp_path, mock=True), states)
     assert all(len(st.final_answers) == 2 and len(st.reader_c_responses) == 2 for st in out)
     assert (tmp_path / "6b_judge").is_dir()
+
+
+def test_full_mock_pipeline_with_llm_aggregator(tmp_path):
+    s = Settings(reader_c_model="c", judge_model="j", aggregator_model="a")
+    states = [InspectionState.from_sample(mk_sample(i)) for i in range(4)]
+    out = PassRunner(tmp_path, Telemetry(tmp_path / "t.jsonl")).run(build_steps(s, tmp_path, mock=True), states)
+    assert all(len(st.final_answers) == 2 for st in out) and (tmp_path / "7_aggregator").is_dir()
 
 
 def test_balanced_accuracy_and_fpr():
@@ -616,3 +744,90 @@ def test_multiple_keys_build_a_failover_chain():
     only_gemini = Settings(_env_file=None, llm_api_key="m1", llm_api_keys="m2")      # no hosted endpoint: rotate Gemini keys
     assert [m.client.api_key for m in make_role_model(only_gemini, "gemini-x").models] == ["m1", "m2"]
     assert not hasattr(make_role_model(Settings(_env_file=None, llm_api_key="m1"), "gemini-x"), "models")
+
+
+def test_pass_runner_prints_progress(tmp_path, capsys):
+    states = [mk_state(i) for i in range(12)]
+    steps = [Step("1_expert", MockExpert)]
+    PassRunner(tmp_path, Telemetry(tmp_path / "t.jsonl", run="r")).run(steps, states)
+    out = capsys.readouterr().out
+    assert "1_expert 10/12" in out and "1_expert 12/12" in out and "1_expert 11/12" not in out
+
+
+class _FakeProc:
+    def __init__(self, code):
+        self.returncode = code
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        pass
+
+    def wait(self, timeout=None):
+        return 0
+
+
+def _vllm(monkeypatch, codes):
+    """VLLMServer whose successive `vllm serve` processes exit with `codes` (None = stays up and serves)."""
+    from inspector.agents import llm
+    procs, waits = [], []
+
+    def popen(cmd):
+        procs.append(_FakeProc(codes[len(procs)]))
+        return procs[-1]
+
+    monkeypatch.setattr(llm.subprocess, "Popen", popen)
+    monkeypatch.setattr(llm.time, "sleep", waits.append)
+    monkeypatch.setattr(llm, "served_models", lambda s: ["m"] if procs[-1].returncode is None else None)
+    return llm.VLLMServer(Settings(vllm_autostart=True), "m"), procs, waits
+
+
+def test_vllm_server_retries_after_a_failed_start(monkeypatch):
+    server, procs, waits = _vllm(monkeypatch, [1, None])
+    server.start()
+    assert len(procs) == 2 and server.proc is procs[1] and 30 in waits  # waits for GPU memory before retrying
+
+
+def test_vllm_server_gives_up_after_the_last_retry(monkeypatch):
+    server, procs, _ = _vllm(monkeypatch, [1, 1, 1, None])
+    with pytest.raises(RuntimeError, match="exited with code 1"):
+        server.start()
+    assert len(procs) == 3 and server.proc is None
+
+
+# ---- tiers (partial results every N images) ---------------------------------
+def _pool(per_group=10):
+    return [Sample(image_id=f"{src}/c/{d}/{i}", image_path="x.png", source=src, is_defective=d,
+                   templates=["r.png"], questions=mk_questions(f"{src}/c/{d}/{i}"))
+            for src in ("VisA", "GoodsAD") for d in (False, True) for i in range(per_group)]
+
+
+def test_tier_order_starts_with_the_probe_sample_and_stays_stratified():
+    pool = _pool()
+    ordered = tier_order(pool, 8, seed=0)
+    assert sorted(s.image_id for s in ordered) == sorted(s.image_id for s in pool)
+    assert {s.image_id for s in ordered[:8]} == {s.image_id for s in stratified_subsample(pool, 8, seed=0)}
+    assert len({(s.source, s.is_defective) for s in ordered[8:12]}) == 4  # every later prefix keeps all strata
+    assert ordered == tier_order(pool, 8, seed=0)
+
+
+def test_main_with_tiers_saves_cumulative_votes_and_metrics(tmp_path, monkeypatch):
+    import csv
+    import inspector.main as cli
+    pool = _pool(3)
+    s = Settings(_env_file=None, outputs_dir=tmp_path / "out", splits_dir=tmp_path / "splits", dev_fraction=0.5)
+    monkeypatch.setattr(cli, "get_settings", lambda: s)
+    monkeypatch.setattr(cli, "load_mmad", lambda *a, **k: pool)
+    assert cli.main(["--split", "dev", "--mock", "--tier", "4", "--run-name", "t"]) == 0
+    n_dev = len(make_split(pool, 0.5, s.seed)[0])
+    folders = sorted(p.name for p in (tmp_path / "out" / "t" / "tiers").iterdir())
+    assert folders == [f"tier_{k:04d}" for k in sorted({*range(4, n_dev, 4), n_dev})]
+    last = tmp_path / "out" / "t" / "tiers" / folders[-1]
+    votes = list(csv.DictReader((last / "votes.csv").open(encoding="utf-8")))
+    assert len(votes) == 2 * n_dev
+    assert {"truth", "expert_score", "reader_a_first", "reader_a", "reader_b", "judge", "final"} <= set(votes[0])
+    assert all(v["reader_a_first"] and v["final"] for v in votes)
+    m = json.loads((last / "metrics.json").read_text(encoding="utf-8"))
+    assert m["images"] == n_dev and set(m["mean"]) == {"final", "reader_a", "reader_b"}
+    assert 0 <= m["judge"]["correct"] <= m["judge"]["answered"]
