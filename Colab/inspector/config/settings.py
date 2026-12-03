@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     # False: a server is already running; the pass only checks it serves the right model.
     vllm_autostart: bool = False
     vllm_args: list[str] = [
-        "--max-model-len", "16384", "--gpu-memory-utilization", "0.9", "--trust-remote-code",
+        "--max-model-len", "8192", "--gpu-memory-utilization", "0.9", "--trust-remote-code",
         "--enable-auto-tool-choice", "--tool-call-parser", "hermes",  # needed by the critic's tool
     ]
     vllm_startup_timeout_s: int = 900

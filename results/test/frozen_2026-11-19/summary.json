@@ -1,0 +1,397 @@
+{
+  "runs": {
+    "S": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6502100322020772,
+        "defect_classification": 0.49732620320855614,
+        "defect_localization": 0.5588737201365188,
+        "defect_description": 0.6028495102404274,
+        "defect_analysis": 0.7954545454545454,
+        "object_classification": 0.8460526315789474,
+        "object_analysis": 0.7328767123287672
+      },
+      "mean": 0.6690919078785486,
+      "ci95": [
+        0.6584881059311127,
+        0.6806045867739703
+      ],
+      "fpr": 0.445019404915912,
+      "miss": 0.25456053067993367,
+      "mean_per_source": {
+        "DS-MVTec": 0.7834837858555208,
+        "GoodsAD": 0.6261056618925184,
+        "MVTec-AD": 0.861904761904762,
+        "MVTec-LOCO": 0.5549369725870902,
+        "VisA": 0.7066432822886376
+      }
+    },
+    "B1_qwen": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6500416202729347,
+        "defect_classification": 0.483065953654189,
+        "defect_localization": 0.5827645051194539,
+        "defect_description": 0.5966162065894924,
+        "defect_analysis": 0.7648601398601399,
+        "object_classification": 0.8763157894736842,
+        "object_analysis": 0.7287671232876712
+      },
+      "mean": 0.6689187626082236,
+      "ci95": [
+        0.657297362616989,
+        0.6802135804997645
+      ],
+      "fpr": 0.49676584734799484,
+      "miss": 0.20315091210613598,
+      "mean_per_source": {
+        "DS-MVTec": 0.8080201497227344,
+        "GoodsAD": 0.6117155674476454,
+        "MVTec-AD": 0.9285714285714285,
+        "MVTec-LOCO": 0.5517974187909626,
+        "VisA": 0.7137473015967151
+      }
+    },
+    "B3_k3": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6504562139711104,
+        "defect_classification": 0.48484848484848486,
+        "defect_localization": 0.5810580204778157,
+        "defect_description": 0.5966162065894924,
+        "defect_analysis": 0.7666083916083916,
+        "object_classification": 0.875,
+        "object_analysis": 0.7296803652968037
+      },
+      "mean": 0.6691810975417284,
+      "ci95": [
+        0.6580012764983777,
+        0.6806003391382546
+      ],
+      "fpr": 0.49676584734799484,
+      "miss": 0.2023217247097844,
+      "mean_per_source": {
+        "DS-MVTec": 0.807026357897061,
+        "GoodsAD": 0.6148279514377701,
+        "MVTec-AD": 0.9285714285714285,
+        "MVTec-LOCO": 0.5504090977793361,
+        "VisA": 0.7131492454243602
+      }
+    },
+    "B2_internvl": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6089410644062997,
+        "defect_classification": 0.41532976827094475,
+        "defect_localization": 0.5162116040955631,
+        "defect_description": 0.5422974176313446,
+        "defect_analysis": 0.7526223776223776,
+        "object_classification": 0.6815789473684211,
+        "object_analysis": 0.6767123287671233
+      },
+      "mean": 0.599099072594582,
+      "ci95": [
+        0.588519508281933,
+        0.6104622325931403
+      ],
+      "fpr": 0.2846054333764554,
+      "miss": 0.4975124378109453,
+      "mean_per_source": {
+        "DS-MVTec": 0.6789631020753061,
+        "GoodsAD": 0.5634718703760045,
+        "MVTec-AD": 0.9047619047619048,
+        "MVTec-LOCO": 0.5174818115108034,
+        "VisA": 0.6261680118156514
+      }
+    },
+    "AB_noverif": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6467935226841215,
+        "defect_classification": 0.4322638146167558,
+        "defect_localization": 0.5511945392491467,
+        "defect_description": 0.5556544968833482,
+        "defect_analysis": 0.7622377622377622,
+        "object_classification": 0.8315789473684211,
+        "object_analysis": 0.7178082191780822
+      },
+      "mean": 0.6425044717453768,
+      "ci95": [
+        0.6310939366997024,
+        0.6536336372763362
+      ],
+      "fpr": 0.4501940491591203,
+      "miss": 0.2562189054726368,
+      "mean_per_source": {
+        "DS-MVTec": 0.7533203717129068,
+        "GoodsAD": 0.6021882809151337,
+        "MVTec-AD": 0.9047619047619048,
+        "MVTec-LOCO": 0.5470335441975892,
+        "VisA": 0.6747189756448208
+      }
+    },
+    "S_nojudge": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6353795919067877,
+        "defect_classification": 0.46167557932263814,
+        "defect_localization": 0.5358361774744027,
+        "defect_description": 0.5627782724844167,
+        "defect_analysis": 0.7613636363636364,
+        "object_classification": 0.8460526315789474,
+        "object_analysis": 0.726027397260274
+      },
+      "mean": 0.6470161837701575,
+      "ci95": [
+        0.6359633418046403,
+        0.6575267184581703
+      ],
+      "fpr": 0.536869340232859,
+      "miss": 0.19237147595356552,
+      "mean_per_source": {
+        "DS-MVTec": 0.7524025300912692,
+        "GoodsAD": 0.606387525806905,
+        "MVTec-AD": 0.861904761904762,
+        "MVTec-LOCO": 0.5541522644712193,
+        "VisA": 0.6812404876125691
+      }
+    },
+    "S_noexpertvote": {
+      "n_images": 2000,
+      "n_questions": 9490,
+      "per_subtask": {
+        "anomaly_discrimination": 0.6502100322020772,
+        "defect_classification": 0.49732620320855614,
+        "defect_localization": 0.5588737201365188,
+        "defect_description": 0.6028495102404274,
+        "defect_analysis": 0.7954545454545454,
+        "object_classification": 0.8460526315789474,
+        "object_analysis": 0.7328767123287672
+      },
+      "mean": 0.6690919078785486,
+      "ci95": [
+        0.6584881059311127,
+        0.6806045867739703
+      ],
+      "fpr": 0.445019404915912,
+      "miss": 0.25456053067993367,
+      "mean_per_source": {
+        "DS-MVTec": 0.7834837858555208,
+        "GoodsAD": 0.6261056618925184,
+        "MVTec-AD": 0.861904761904762,
+        "MVTec-LOCO": 0.5549369725870902,
+        "VisA": 0.7066432822886376
+      }
+    }
+  },
+  "pairs": {
+    "S vs B1_qwen": {
+      "paired_questions": 9490,
+      "both_right": 5852,
+      "only_first": 524,
+      "only_second": 530,
+      "both_wrong": 2584,
+      "oracle_acc": 0.7277133825079031,
+      "mcnemar_p": 0.8776110195756198
+    },
+    "S vs B3_k3": {
+      "paired_questions": 9490,
+      "both_right": 5836,
+      "only_first": 540,
+      "only_second": 550,
+      "both_wrong": 2564,
+      "oracle_acc": 0.7298208640674394,
+      "mcnemar_p": 0.7851739197828187
+    },
+    "S vs B2_internvl": {
+      "paired_questions": 9490,
+      "both_right": 5248,
+      "only_first": 1128,
+      "only_second": 452,
+      "both_wrong": 2662,
+      "oracle_acc": 0.7194942044257113,
+      "mcnemar_p": 9.829560402933751e-67
+    },
+    "S vs AB_noverif": {
+      "paired_questions": 9490,
+      "both_right": 5617,
+      "only_first": 759,
+      "only_second": 536,
+      "both_wrong": 2578,
+      "oracle_acc": 0.728345626975764,
+      "mcnemar_p": 6.253049716321564e-10
+    },
+    "S vs S_nojudge": {
+      "paired_questions": 9490,
+      "both_right": 5775,
+      "only_first": 601,
+      "only_second": 439,
+      "both_wrong": 2675,
+      "oracle_acc": 0.7181243414120126,
+      "mcnemar_p": 5.672319199692662e-07
+    },
+    "S vs S_noexpertvote": {
+      "paired_questions": 9490,
+      "both_right": 6376,
+      "only_first": 0,
+      "only_second": 0,
+      "both_wrong": 3114,
+      "oracle_acc": 0.6718651211801897,
+      "mcnemar_p": 1.0
+    },
+    "B1_qwen vs B3_k3": {
+      "paired_questions": 9490,
+      "both_right": 6350,
+      "only_first": 32,
+      "only_second": 36,
+      "both_wrong": 3072,
+      "oracle_acc": 0.676290832455216,
+      "mcnemar_p": 0.716300760154337
+    },
+    "B1_qwen vs B2_internvl": {
+      "paired_questions": 9490,
+      "both_right": 4844,
+      "only_first": 1538,
+      "only_second": 856,
+      "both_wrong": 2252,
+      "oracle_acc": 0.7626975763962065,
+      "mcnemar_p": 1.2715709744739808e-44
+    },
+    "B1_qwen vs AB_noverif": {
+      "paired_questions": 9490,
+      "both_right": 5790,
+      "only_first": 592,
+      "only_second": 363,
+      "both_wrong": 2745,
+      "oracle_acc": 0.7107481559536354,
+      "mcnemar_p": 1.2344154127399388e-13
+    },
+    "B1_qwen vs S_nojudge": {
+      "paired_questions": 9490,
+      "both_right": 5773,
+      "only_first": 609,
+      "only_second": 441,
+      "both_wrong": 2667,
+      "oracle_acc": 0.7189673340358271,
+      "mcnemar_p": 2.413613202774907e-07
+    },
+    "B1_qwen vs S_noexpertvote": {
+      "paired_questions": 9490,
+      "both_right": 5852,
+      "only_first": 530,
+      "only_second": 524,
+      "both_wrong": 2584,
+      "oracle_acc": 0.7277133825079031,
+      "mcnemar_p": 0.8776110195756198
+    },
+    "B3_k3 vs B2_internvl": {
+      "paired_questions": 9490,
+      "both_right": 4844,
+      "only_first": 1542,
+      "only_second": 856,
+      "both_wrong": 2248,
+      "oracle_acc": 0.7631190727081139,
+      "mcnemar_p": 4.6397037661929204e-45
+    },
+    "B3_k3 vs AB_noverif": {
+      "paired_questions": 9490,
+      "both_right": 5776,
+      "only_first": 610,
+      "only_second": 377,
+      "both_wrong": 2727,
+      "oracle_acc": 0.7126448893572181,
+      "mcnemar_p": 1.1827325006583168e-13
+    },
+    "B3_k3 vs S_nojudge": {
+      "paired_questions": 9490,
+      "both_right": 5760,
+      "only_first": 626,
+      "only_second": 454,
+      "both_wrong": 2650,
+      "oracle_acc": 0.7207586933614331,
+      "mcnemar_p": 1.848819889272664e-07
+    },
+    "B3_k3 vs S_noexpertvote": {
+      "paired_questions": 9490,
+      "both_right": 5836,
+      "only_first": 550,
+      "only_second": 540,
+      "both_wrong": 2564,
+      "oracle_acc": 0.7298208640674394,
+      "mcnemar_p": 0.7851739197828187
+    },
+    "B2_internvl vs AB_noverif": {
+      "paired_questions": 9490,
+      "both_right": 5207,
+      "only_first": 493,
+      "only_second": 946,
+      "both_wrong": 2844,
+      "oracle_acc": 0.7003161222339305,
+      "mcnemar_p": 2.917636758625232e-33
+    },
+    "B2_internvl vs S_nojudge": {
+      "paired_questions": 9490,
+      "both_right": 5152,
+      "only_first": 548,
+      "only_second": 1062,
+      "both_wrong": 2728,
+      "oracle_acc": 0.7125395152792413,
+      "mcnemar_p": 4.694566617178043e-38
+    },
+    "B2_internvl vs S_noexpertvote": {
+      "paired_questions": 9490,
+      "both_right": 5248,
+      "only_first": 452,
+      "only_second": 1128,
+      "both_wrong": 2662,
+      "oracle_acc": 0.7194942044257113,
+      "mcnemar_p": 9.829560402933751e-67
+    },
+    "AB_noverif vs S_nojudge": {
+      "paired_questions": 9490,
+      "both_right": 5996,
+      "only_first": 157,
+      "only_second": 218,
+      "both_wrong": 3119,
+      "oracle_acc": 0.6713382507903056,
+      "mcnemar_p": 0.0019068945404346303
+    },
+    "AB_noverif vs S_noexpertvote": {
+      "paired_questions": 9490,
+      "both_right": 5617,
+      "only_first": 536,
+      "only_second": 759,
+      "both_wrong": 2578,
+      "oracle_acc": 0.728345626975764,
+      "mcnemar_p": 6.253049716321564e-10
+    },
+    "S_nojudge vs S_noexpertvote": {
+      "paired_questions": 9490,
+      "both_right": 5775,
+      "only_first": 439,
+      "only_second": 601,
+      "both_wrong": 2675,
+      "oracle_acc": 0.7181243414120126,
+      "mcnemar_p": 5.672319199692662e-07
+    }
+  },
+  "args": {
+    "runs": [
+      "S=outputs/reagg/test_S/post/S",
+      "B1_qwen=outputs/reagg/test_S/pre/B1_qwen",
+      "B3_k3=outputs/test_B3_k3",
+      "B2_internvl=outputs/reagg/test_S/pre/B2_internvl",
+      "AB_noverif=outputs/reagg/test_S/pre/AB_noverif",
+      "S_nojudge=outputs/reagg/test_S/post/S_nojudge",
+      "S_noexpertvote=outputs/reagg/test_S/post/S_noexpertvote"
+    ],
+    "step": "7_aggregator",
+    "out": "results/test/frozen_2026-11-19"
+  }
+}

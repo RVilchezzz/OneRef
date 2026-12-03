@@ -1,0 +1,117 @@
+{
+  "systems": {
+    "S": {
+      "calls": 26502,
+      "tok_in": 89570472,
+      "tok_out": 1374132,
+      "hours": 14.437682752079434
+    },
+    "B3_k3": {
+      "calls": 28470,
+      "tok_in": 98764674,
+      "tok_out": 1342721,
+      "hours": 9.97408957534366
+    },
+    "B1_qwen": {
+      "calls": 9490,
+      "tok_in": 32921558,
+      "tok_out": 438340,
+      "hours": 6.1289454904529785
+    },
+    "B2_internvl": {
+      "calls": 9490,
+      "tok_in": 38408984,
+      "tok_out": 505523,
+      "hours": 5.956401006248262
+    },
+    "S_nojudge": {
+      "calls": 24037,
+      "tok_in": 86385564,
+      "tok_out": 1242619,
+      "hours": 13.973042595187822
+    }
+  },
+  "passes": {
+    "S": {
+      "1_expert": {
+        "images": 2000,
+        "calls": 0,
+        "tok_in": 0,
+        "tok_out": 0,
+        "hours": 0.4504603956143061
+      },
+      "2_reader_a": {
+        "images": 2000,
+        "calls": 9490,
+        "tok_in": 32921558,
+        "tok_out": 438340,
+        "hours": 5.678485094838672
+      },
+      "3_reader_b": {
+        "images": 2000,
+        "calls": 9490,
+        "tok_in": 38408984,
+        "tok_out": 505523,
+        "hours": 5.505940610633956
+      },
+      "4_critic": {
+        "images": 2000,
+        "calls": 2000,
+        "tok_in": 3409536,
+        "tok_out": 143581,
+        "hours": 0.47720244043403204
+      },
+      "5_reader_a_reopen": {
+        "images": 927,
+        "calls": 1376,
+        "tok_in": 4633687,
+        "tok_out": 64510,
+        "hours": 0.8340797325637606
+      },
+      "6_reader_b_reopen": {
+        "images": 942,
+        "calls": 1681,
+        "tok_in": 7011799,
+        "tok_out": 90665,
+        "hours": 1.026874321103096
+      },
+      "6b_judge": {
+        "images": 1491,
+        "calls": 2465,
+        "tok_in": 3184908,
+        "tok_out": 131513,
+        "hours": 0.4633409204085668
+      },
+      "7_aggregator": {
+        "images": 2000,
+        "calls": 0,
+        "tok_in": 0,
+        "tok_out": 0,
+        "hours": 0.0012992364830440946
+      }
+    },
+    "B3_k3": {
+      "1_expert": {
+        "images": 0,
+        "calls": 0,
+        "tok_in": 0,
+        "tok_out": 0,
+        "hours": 0.0014904067913691203
+      },
+      "2_reader_a": {
+        "images": 2000,
+        "calls": 28470,
+        "tok_in": 98764674,
+        "tok_out": 1342721,
+        "hours": 9.521059501899613
+      },
+      "7_aggregator": {
+        "images": 2000,
+        "calls": 0,
+        "tok_in": 0,
+        "tok_out": 0,
+        "hours": 0.0010792710383733114
+      }
+    }
+  }
+}
