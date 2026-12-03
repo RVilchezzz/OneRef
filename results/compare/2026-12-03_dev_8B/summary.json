@@ -1,0 +1,162 @@
+{
+ "S_8B": {
+  "n": 3937,
+  "mean": 68.1,
+  "ci": [
+   66.5,
+   69.8
+  ],
+  "fpr": 69.3,
+  "miss": 5.6,
+  "per_subtask": {
+   "anomaly_discrimination": 62.5,
+   "defect_classification": 52.2,
+   "defect_localization": 54.8,
+   "defect_description": 63.5,
+   "defect_analysis": 80.4,
+   "object_classification": 88.0,
+   "object_analysis": 75.3
+  }
+ },
+ "B1_8B (Qwen-8B+expert, before verifier)": {
+  "n": 3937,
+  "mean": 67.7,
+  "ci": [
+   66.2,
+   69.4
+  ],
+  "fpr": 66.3,
+  "miss": 8.9,
+  "per_subtask": {
+   "anomaly_discrimination": 62.4,
+   "defect_classification": 55.0,
+   "defect_localization": 53.5,
+   "defect_description": 64.0,
+   "defect_analysis": 78.7,
+   "object_classification": 87.1,
+   "object_analysis": 73.5
+  }
+ },
+ "B2_8B (InternVL-8B+expert, before verifier)": {
+  "n": 3937,
+  "mean": 59.3,
+  "ci": [
+   57.7,
+   61.0
+  ],
+  "fpr": 78.9,
+  "miss": 3.0,
+  "per_subtask": {
+   "anomaly_discrimination": 59.0,
+   "defect_classification": 37.0,
+   "defect_localization": 55.4,
+   "defect_description": 53.7,
+   "defect_analysis": 79.7,
+   "object_classification": 65.7,
+   "object_analysis": 64.2
+  }
+ },
+ "ReaderA_8B after reopen": {
+  "n": 3937,
+  "mean": 67.8,
+  "ci": [
+   66.2,
+   69.5
+  ],
+  "fpr": 68.4,
+  "miss": 7.1,
+  "per_subtask": {
+   "anomaly_discrimination": 62.2,
+   "defect_classification": 54.8,
+   "defect_localization": 53.9,
+   "defect_description": 63.5,
+   "defect_analysis": 79.3,
+   "object_classification": 87.4,
+   "object_analysis": 73.7
+  }
+ },
+ "ReaderB_8B after reopen": {
+  "n": 3937,
+  "mean": 60.8,
+  "ci": [
+   59.2,
+   62.5
+  ],
+  "fpr": 78.6,
+  "miss": 3.0,
+  "per_subtask": {
+   "anomaly_discrimination": 59.2,
+   "defect_classification": 38.5,
+   "defect_localization": 55.0,
+   "defect_description": 57.1,
+   "defect_analysis": 80.8,
+   "object_classification": 67.6,
+   "object_analysis": 67.3
+  }
+ },
+ "S_4B (frozen)": {
+  "n": 3937,
+  "mean": 66.5,
+  "ci": [
+   64.8,
+   68.2
+  ],
+  "fpr": 43.7,
+  "miss": 26.4,
+  "per_subtask": {
+   "anomaly_discrimination": 65.0,
+   "defect_classification": 46.1,
+   "defect_localization": 53.1,
+   "defect_description": 61.4,
+   "defect_analysis": 82.7,
+   "object_classification": 85.4,
+   "object_analysis": 71.7
+  }
+ },
+ "B1_4B": {
+  "n": 3937,
+  "mean": 65.9,
+  "ci": [
+   64.3,
+   67.5
+  ],
+  "fpr": 51.7,
+  "miss": 21.8,
+  "per_subtask": {
+   "anomaly_discrimination": 63.2,
+   "defect_classification": 46.5,
+   "defect_localization": 55.0,
+   "defect_description": 58.0,
+   "defect_analysis": 79.5,
+   "object_classification": 88.0,
+   "object_analysis": 70.7
+  }
+ },
+ "pairs": {
+  "S_8B vs B1_8B (Qwen-8B+expert, before verifier)": {
+   "a_only": 99,
+   "b_only": 74,
+   "p": 0.06773846291156918
+  },
+  "S_8B vs ReaderA_8B after reopen": {
+   "a_only": 54,
+   "b_only": 36,
+   "p": 0.07254953219246177
+  },
+  "S_8B vs B2_8B (InternVL-8B+expert, before verifier)": {
+   "a_only": 448,
+   "b_only": 144,
+   "p": 3.006268185628955e-37
+  },
+  "S_8B vs S_4B (frozen)": {
+   "a_only": 442,
+   "b_only": 344,
+   "p": 0.0005323610419023575
+  },
+  "B1_8B (Qwen-8B+expert, before verifier) vs B1_4B": {
+   "a_only": 415,
+   "b_only": 318,
+   "p": 0.00038444870712376494
+  }
+ }
+}

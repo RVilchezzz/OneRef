@@ -1,0 +1,829 @@
+% OneRef: final article of IA025 (Unicamp, 2026 S2), written on the course template.
+% Compile with pdfLaTeX + BibTeX (Overleaf: upload this folder as is).
+% Every number comes from results/ in the repository; the source file is given in a comment before each table.
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\title{OneRef: How Much of the Multi-Agent Gain Survives a Strict Protocol?\\
+A Training-Free Multi-Agent System for Industrial Visual Inspection\\
+from a Single Normal Reference}
+\author{Peter Roque Vilchez \and Charles Maxime Doudy\\[4pt]
+\small Universidade Estadual de Campinas (Unicamp), Campinas, Brazil\\
+\small IA025 -- Introduction to Deep Learning, 2026 S2}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Multimodal large language models (MLLMs) can inspect industrial parts from instructions alone, without any
+training, yet they still fall well short of human inspectors on the MMAD benchmark. Recent multi-agent systems,
+most notably SiGMA, report accuracies close to those of human experts (85.2\,\%), but under protocols that use up
+to 256 normal images per category, domain text distributed with the benchmark, and a choice of team and
+hyperparameters made on the benchmark answers. This work asks how much of that multi-agent gain survives a
+\emph{strict} protocol: a single normal reference image, no added text, and no tuning on the evaluation data. We
+propose OneRef, a fixed, code-orchestrated workflow of open models of at most 4B parameters that runs on a laptop
+GPU: a visual expert built on a frozen DINOv3 encoder, two heterogeneous MLLM readers (Qwen3-VL-4B and
+InternVL3.5-4B), a verifier and a conflict judge (Gemma~4~E2B), and a weighted-vote aggregator. All design
+decisions were taken on a 10\,\% development split, and the configuration was frozen before a single run on a
+stratified test sample of 2,000 images (9,490 questions). The full system reaches 66.9\,\% mean accuracy over the
+seven MMAD subtasks, exactly the accuracy of the best single model given the same visual evidence (66.9\,\%;
+McNemar $p = 0.88$) and of an equal-cost majority vote (66.9\,\%; $p = 0.79$), while making 2.8 times more model
+calls. The success criterion is therefore not met. The ablations show that the visual expert helps as a textual
+hint to the readers rather than as a voter, that the conflict judge is the only orchestration component with a
+significant gain ($+2.2$ points, $p < 0.001$), and that about one third of the remaining errors had the correct
+answer in some agent at some point. A replication with 8B readers on the development split raises every system
+(S 68.1 vs 66.5\,\%, $p < 0.001$) but leaves the team statistically tied with its best member (68.1 vs 67.7\,\%,
+$p = 0.07$). Under the strict protocol, at 4B and at 8B, the multi-agent gain reported on MMAD does not survive.
+\end{abstract}
+
+% =====================================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Context and motivation}
+Automated visual inspection is a central task in manufacturing quality control. The dominant approach trains a
+dedicated anomaly detector for each product, using hundreds of images of defect-free parts. This approach is
+expensive in lines that change product frequently: at each changeover, there is rarely the time or the data to
+collect a new training set, and often a single photograph of a good part is available. Multimodal large language
+models (MLLMs) offer an alternative, since they can answer questions about an image from an instruction alone,
+without any training. They can also produce an explanation in natural language, which is useful for the operator.
+
+The MMAD benchmark~\cite{mmad} measures how far this alternative currently goes. It contains 8,366 industrial
+images and 39,670 multiple-choice questions that cover seven inspection subtasks, from deciding whether a part is
+defective to describing the defect and its consequences. In the original evaluation, the best model (GPT-4o)
+reached 74.9\,\% mean accuracy, against 86.7\,\% for expert human inspectors. MLLMs are therefore promising but
+not yet reliable inspectors, and the gap is largest in the perceptual subtasks: deciding whether a defect exists
+and where it is.
+
+\subsection{The SiGMA system and the problem it raises}
+A natural way to close this gap is to combine several models. SiGMA (\emph{Spatially Grounded Multi-Agent
+framework})~\cite{sigma} is the most accurate system of this kind reported on MMAD and is the direct reference
+of this work. Its authors first argue that in-domain fine-tuning does not solve industrial anomaly understanding:
+trained specialists remain uneven across subtasks, and all MLLMs share a weakness in fine-grained perception,
+which combining their predictions cannot remove because ensembles only recover errors on which their members
+disagree~\cite{kroghvedelsby}. SiGMA therefore divides the labor among three roles in a
+\emph{search--reason--ground--aggregate} workflow:
+\begin{enumerate}
+\item A \textbf{multimodal searcher} encodes the query image with a frozen CLIP model, retrieves textual industrial
+knowledge (the domain-knowledge file distributed with MMAD) and selects the most similar normal reference from a
+category-specific gallery of up to 256 normal images.
+\item A pool of \textbf{heterogeneous frozen MLLM agents} (eight base agents of 4B to 9B parameters in the main
+configuration) answers each question independently.
+\item A \textbf{fine-grained defect expert} compares the query with the normal reference using patch features of
+a frozen DINOv3 encoder, calibrates the resulting anomaly map against the residuals of normal--normal comparisons
+computed on the gallery, and renders it as an overlay that three additional \emph{expert reader} MLLMs translate
+into an answer option.
+\item A \textbf{label-free reliability controller}, an extension of the Dawid--Skene estimator~\cite{dawidskene},
+weights each source by its estimated competence per subtask and by the strength of the spatial evidence of each
+query, and aggregates the votes.
+\end{enumerate}
+SiGMA reports 85.2\,\% mean accuracy on MMAD, 4.0 points above the strongest trained specialist and within
+1.5 points of human experts, and 84.4\,\% with a team of three agents of at most 9B parameters. Its component
+ablation attributes the gain over the best single model (Qwen3-VL-4B, 74.8\,\% in its evaluation) to the
+retrieval of knowledge and references ($+4.1$), the composition of heterogeneous agents ($+2.4$), the defect expert
+($+2.0$) and the reliability controller ($+1.9$).
+
+These results, however, rely on advantages that a real inspection station does not always have, and that the
+SiGMA authors themselves document in their appendix: (i) a bank of up to 256 normal images per category for the
+expert's calibration; (ii) domain text retrieved from the benchmark's knowledge file; (iii) a team composition and
+hyperparameters selected by comparing candidates on the MMAD evaluation answers; and (iv) a reliability controller
+fitted transductively on the unlabeled predictions of the whole evaluation set. None of these is a flaw of
+SiGMA, which states them explicitly, but together they make it unclear which part of the reported multi-agent gain
+would remain in the realistic setting of a product changeover, where one good photograph is available and nothing
+can be tuned on the parts to be inspected.
+
+\subsection{Research question, hypothesis and success criterion}
+This work addresses the following question: \emph{how much of the multi-agent gain reported on MMAD survives a
+strict protocol}, defined as one normal reference image per question, no added text, and no tuning on the
+evaluation data, when the agents are small open models that run on a single consumer GPU?
+
+Our hypothesis is that a training-free team composed of a visual expert, two heterogeneous readers, a verifier and
+a conflict judge outperforms, with an exact McNemar test at $p < 0.05$ on the test sample, both (i) the best single
+model of the same size given the same visual evidence and (ii) a majority vote with the same number of model
+calls. A well-measured negative result is also a valid outcome: the literature on multi-agent failures reports that
+the gains of such systems over simple baselines are frequently small~\cite{mast}.
+
+\subsection{Contributions}
+\begin{enumerate}
+\item \textbf{OneRef}, a training-free multi-agent system with open models of at most 4B parameters, executable on a
+6--8\,GB GPU, evaluated on MMAD under the strict protocol with a development/test separation and a single test run
+on a frozen configuration.
+\item A set of \textbf{paired baselines and ablations} that isolate each component on exactly the same cached model
+outputs, so that every comparison is paired at the question level.
+\item A \textbf{trace-based error analysis} that locates where in the workflow correct answers are lost, and a
+measured \textbf{cost analysis} from the run telemetry.
+\item A clear \textbf{negative result}: under this protocol the team ties with its best member, and a replication
+with 8B readers on the development split shows the same tie at a higher accuracy.
+\end{enumerate}
+
+% =====================================================================================================
+\section{Background and Related Work}
+\label{sec:related}
+
+\subsection{Self-supervised vision transformers and patch matching}
+Vision Transformers (ViT)~\cite{vit} split an image into fixed-size patches and produce one feature vector per
+patch. The DINO family~\cite{dino,dinov2,dinov3} trains these models by self-distillation without labels; the
+resulting dense features are semantically meaningful at the patch level, so that two images can be compared region
+by region with a simple similarity measure. Nearest-neighbor matching between the patches of a test image and those
+of normal images is the principle behind classical industrial anomaly detectors such as
+PatchCore~\cite{patchcore}, which builds a memory bank from the normal training set. OneRef and SiGMA both apply
+this principle without any training, with DINOv3 features; OneRef restricts the memory bank to a single normal
+reference.
+
+\subsection{Multimodal large language models}
+MLLMs couple a visual encoder to a language model and answer free-form questions about one or several images. We
+use two open models from different families, Qwen3-VL-4B~\cite{qwen3vl} and InternVL3.5-4B~\cite{internvl35},
+because diversity between families is the premise of heterogeneous ensembles, and a small text-and-image model,
+Gemma~4~E2B~\cite{gemma4}, for verification and arbitration.
+
+\subsection{Multi-agent systems}
+Following~\cite{anthropic}, we distinguish \emph{workflows}, in which code fixes the order of the steps and the
+models only fill them, from autonomous \emph{agents}, which decide their own steps. Common multi-agent patterns
+include voting and self-consistency~\cite{selfconsistency}, debate between models~\cite{debate} and dedicated
+verification roles~\cite{agentcoder}. The MAST taxonomy~\cite{mast} classifies the failures of multi-agent
+LLM systems into specification issues, inter-agent misalignment and task verification failures, and recommends
+per-agent ablations and comparisons with equal-cost single-model baselines. OneRef is a workflow in this sense, and
+its evaluation follows these recommendations.
+
+\subsection{MLLMs for industrial anomaly detection}
+MMAD~\cite{mmad} reports three findings that shape our design. First, adding retrieved domain text improves
+InternVL2 models by 5 to 7 points. Second, overlaying the maps of classical detectors on the MLLM input hurts most
+subtasks, except localization. Third, an oracle defect mask raises discrimination accuracy by about 25 points: the
+MLLM reasons well when it is told where to look. Later work can be grouped into trained specialists, such as
+AnomalyR1~\cite{anomalyr1}, OmniAD~\cite{omniad} and AD-Copilot~\cite{adcopilot}, which fine-tune a single MLLM on
+industrial data, and training-free pipelines, such as Echo~\cite{echo}, which guides one frozen MLLM with
+reference, knowledge and reasoning modules, and SiGMA~\cite{sigma}. The MMAD leaderboard~\cite{mmadleaderboard}
+separates results by protocol, because they are not all comparable: some methods train on images from MMAD's
+sources, some use several references, and some inject domain text. Under the strict one-shot protocol, an isolated
+Qwen3-VL-8B scores 73.9\,\%. We did not find a training-free multi-agent system built from small open models and
+evaluated under this protocol, which is the gap this work addresses.
+
+Table~\ref{tab:sigma_vs_oneref} summarizes how OneRef relates to SiGMA. OneRef borrows SiGMA's division of labor
+(heterogeneous readers plus a DINOv3 reference-based expert) and removes the four advantages discussed above.
+
+\begin{table}[ht]
+\centering
+\caption{Protocol and design of SiGMA~\cite{sigma} and of OneRef.}
+\label{tab:sigma_vs_oneref}
+\small
+\begin{tabular}{p{3.6cm}p{5.4cm}p{5.4cm}}
+\toprule
+ & SiGMA & OneRef (this work) \\
+\midrule
+Normal images & Gallery of up to 256 per category (expert); one retrieved reference per MLLM &
+One reference per question (\texttt{random\_templates[0]}) for every component \\
+Added text & MMAD domain-knowledge file, retrieved per query & None \\
+Team and hyperparameters & Selected on MMAD evaluation answers & Selected on a 10\,\% development split; test run
+once \\
+Aggregation statistics & Fitted transductively on the evaluation set & Fixed weights, set on development \\
+MLLM agents & 8 base agents + 3 expert readers (4B--9B) & 2 readers (4B; 8B in a replication) + 1 critic/judge \\
+Orchestration & Fixed workflow & Fixed workflow \\
+Hardware & Data-center GPUs & One laptop/desktop GPU (6--8\,GB) \\
+Reported MMAD mean & 85.2\,\% (full MMAD) & 66.9\,\% (2,000-image test sample) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Task formulation}
+Each MMAD instance consists of a query image $I$ of a part, a normal reference image $R$ of the same product, and
+a set of multiple-choice questions $\{q_k\}$, each with candidate options $\mathcal{A}_k \subseteq
+\{\mathrm{A},\mathrm{B},\mathrm{C},\mathrm{D}\}$. The system must return one option per question. All models are
+frozen; no parameter is trained.
+
+\subsection{Design principles}
+OneRef follows four principles. (i) \emph{Workflow, not autonomous agents:} the order of the steps is fixed in
+Python, and the models only fill well-defined roles; the orchestrator is not an LLM. (ii) \emph{Structured
+messages:} agents exchange JSON validated by Pydantic schemas; an answer that does not parse receives one retry
+and, if it fails again, counts as an error. (iii) \emph{Pass-based execution:} each agent runs over the whole
+split, caches its outputs to disk, and frees the GPU before the next agent is loaded, so that only one model is in
+memory at any time. (iv) \emph{Full traceability:} every intermediate output is logged as JSONL per image, which
+allows any aggregation rule to be recomputed without new model calls.
+
+\subsection{Architecture}
+Figure~\ref{fig:architecture} shows the workflow. Its components are described below.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 4mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=8mm, inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box, minimum width=80mm] (in) {Part image $I$ + one normal reference $R$ + questions};
+\node[box, minimum width=80mm, below=of in] (exp) {\textbf{Visual expert} (frozen DINOv3)\\anomaly map, hottest box,
+3$\times$3 region, zoomed crop, score $\hat{s}$};
+\node[box, below left=7mm and -38mm of exp, minimum width=36mm] (ra) {\textbf{Reader A}\\Qwen3-VL-4B};
+\node[box, below right=7mm and -38mm of exp, minimum width=36mm] (rb) {\textbf{Reader B}\\InternVL3.5-4B};
+\node[box, minimum width=80mm, below=17mm of exp] (ver) {\textbf{Verifier}: deterministic rules + Gemma 4 E2B
+critic};
+\node[box, minimum width=80mm, below=of ver] (jud) {\textbf{Conflict judge} (Gemma 4 E2B), only where A and B
+disagree};
+\node[box, minimum width=80mm, below=of jud] (agg) {\textbf{Aggregator}: weighted vote (+ expert vote on
+discrimination)};
+\node[box, minimum width=80mm, below=of agg] (out) {One option per question + JSONL trace};
+\draw[arr] (in) -- (exp);
+\draw[arr] (exp) -- (ra); \draw[arr] (exp) -- (rb);
+\draw[arr] (ra) -- (ver); \draw[arr] (rb) -- (ver);
+\draw[arr, dashed] (ver.west) to[bend left=35] node[left, font=\footnotesize, align=center]{reopen\\(once)} (ra.west);
+\draw[arr, dashed] (ver.east) to[bend right=35] node[right, font=\footnotesize, align=center]{reopen\\(once)} (rb.east);
+\draw[arr] (ver) -- (jud);
+\draw[arr] (jud) -- (agg);
+\draw[arr] (agg) -- (out);
+\end{tikzpicture}
+\caption{The OneRef workflow. Each box is one pass over the whole split; only one model is loaded at a time. The
+dashed arrows denote the reopening of flagged questions, which happens at most once per reader.}
+\label{fig:architecture}
+\end{figure}
+
+\subsubsection{Visual expert}
+The visual expert is a frozen DINOv3 ViT-B/16 encoder~\cite{dinov3}. Both images are resized to
+$448\times448$ pixels, which yields a $28\times28$ grid of patch features $f_I(p)$ for the part and $f_R(j)$ for
+the reference. The anomaly of a patch $p$ is its cosine distance to the nearest patch of the reference:
+\begin{equation}
+a(p) = 1 - \max_{j} \cos\!\big(f_I(p),\, f_R(j)\big).
+\label{eq:patch}
+\end{equation}
+Because only one reference is available, the calibration of SiGMA against a bank of normal residuals cannot be
+used. Instead, the image-level score normalizes the peak of the map with a fixed window
+$[\theta_{\mathrm{low}}, \theta_{\mathrm{high}}]$ calibrated once on the development split:
+\begin{equation}
+\hat{s} = \operatorname{clip}\!\left(\frac{\max_p a(p) - \theta_{\mathrm{low}}}{\theta_{\mathrm{high}} -
+\theta_{\mathrm{low}}},\ 0,\ 1\right), \qquad \theta_{\mathrm{low}} = 0.065,\ \theta_{\mathrm{high}} = 0.265.
+\label{eq:score}
+\end{equation}
+From the map, the expert also derives the bounding box of the hottest region, a zoomed crop of the part around that
+box, and the position of the peak in a $3\times3$ grid expressed in words (``top left'', ``center'', etc.), which
+matches the vocabulary of MMAD's localization options.
+
+\subsubsection{Readers}
+Each reader receives the reference, the part, the zoomed crop, and a short textual hint from the expert, followed
+by the question and its options. The hint states the $3\times3$ region that differs most from the reference and the
+level of the difference (low, medium or high, from $\hat{s}$ with cut points 0.33 and 0.66, together with the value
+of $\hat{s}$), and it explicitly tells the reader that it is a hint, not ground truth. Unlike the map
+overlays tested in MMAD, the evidence reaches the reader as an image crop and as text, so the reader keeps the
+original image untouched. Each reader answers with a single option letter, a confidence and a short justification
+in a validated JSON object; the letter is extracted strictly. Reader A is Qwen3-VL-4B-Instruct~\cite{qwen3vl} and
+reader B is InternVL3.5-4B~\cite{internvl35}; the two belong to different model families, which is the condition
+for their errors to differ.
+
+\subsubsection{Verifier}
+The verifier combines deterministic consistency rules with an LLM critic. The rules check, for each reader and
+image: (i) that every question received a valid answer; (ii) that the reader does not answer ``no defect'' on
+discrimination while the expert reports a strong anomaly; and (iii) that a localization answer does not name a
+$3\times3$ cell different from the expert's region when the expert is confident. Disagreement between the two
+readers is not treated as a conflict by itself, since it is handled later by the judge and the vote. A further
+rule (a reader answering ``no defect'' while defect-localization questions exist for the image) was deliberately
+disabled, because in MMAD the presence of those questions reveals the label, which the strict protocol forbids. The
+critic, Gemma~4~E2B~\cite{gemma4}, receives the images, the expert evidence, both readers' answers and the rule
+findings; the rules are also exposed to it as a tool. It may add questions to the flagged list, and if its output
+is invalid the rules-only verdict stands. Each flagged question is reopened once, and only once, for the reader
+concerned, with the critique included in the prompt; this bound on the loop follows the MAST recommendation
+against unbounded agent interactions~\cite{mast}.
+
+\subsubsection{Conflict judge}
+The judge is called only on questions where the two readers still disagree after the reopening. It receives the two
+candidate answers, their justifications and the expert summary, and must choose one of the two (override mode); it
+cannot introduce a third option. Gemma~4~E2B is used with its internal reasoning disabled. The judge was added to
+the design on the development split, before the configuration was frozen.
+
+\subsubsection{Aggregator}
+Without the judge, the final answer is a weighted vote of the readers, with ties broken by the summed confidence
+and then deterministically. On anomaly discrimination the expert also votes (``defective'' if $\hat{s}$ exceeds a
+per-source threshold) with weight 0.5; the thresholds are 0.7 for MVTec AD and MVTec LOCO and 0.3 for VisA, and
+the expert's weight is zero on GoodsAD, where its development AUROC is at chance level. When the judge has ruled on
+a question, its choice overrides the vote.
+
+\subsection{Implementation}
+The system is written in Python with pydantic-ai~\cite{pydanticai}: readers and critic are pydantic-ai agents whose
+outputs are validated against Pydantic schemas, with images passed as binary content and format errors returned to
+the model as a retry. The MLLMs are served by Ollama~\cite{ollama} through an OpenAI-compatible endpoint, quantized
+to 4 bits, with a context of 8,192 tokens. Development ran on an RTX~3060 Laptop GPU with 6\,GB of memory and the
+test on an RTX~5060 with 8\,GB, with the same models and configuration files. The repository contains the frozen
+configuration, the split identifiers, the cached outputs of every pass and the scripts that produce every table
+and figure of this article.
+
+% =====================================================================================================
+\section{Data set}
+\label{sec:data}
+
+\subsection{MMAD}
+MMAD~\cite{mmad} (revision of 22 October 2026, which fixes several labels) gathers 8,366 images of 38 product
+categories and 39,670 multiple-choice questions over seven subtasks (Table~\ref{tab:subtasks}). Each image comes
+with a list of normal template images of the same category. The images come from four sources with very different
+difficulty profiles:
+\begin{itemize}
+\item \textbf{MVTec AD}~\cite{mvtec} (with the DS-MVTec masks), 15 categories of objects and textures with
+structural defects (scratches, cracks, contamination) photographed in a fixed, aligned position;
+\item \textbf{VisA}~\cite{visa}, 12 categories including printed circuit boards and food items, some of them with
+several objects per image;
+\item \textbf{MVTec LOCO}~\cite{loco}, which adds \emph{logical} defects, such as a missing, extra or misplaced
+component, that do not appear as a local texture difference;
+\item \textbf{GoodsAD}~\cite{goodsad}, supermarket products photographed without alignment, so that the part and
+its reference may differ in pose and framing.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{The seven MMAD subtasks.}
+\label{tab:subtasks}
+\small
+\begin{tabular}{ll}
+\toprule
+Subtask & What the question asks \\
+\midrule
+Anomaly discrimination & Whether the part has a defect \\
+Defect classification & Type of the defect \\
+Defect localization & Position of the defect in the image \\
+Defect description & Visual appearance of the defect \\
+Defect analysis & Consequences of the defect \\
+Object classification & Identity of the object \\
+Object analysis & Attributes and structure of the object \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Strict protocol}
+For each image, the reference is only the first normal template provided by MMAD
+(\texttt{random\_templates[0]}); the other templates, the list of similar templates and the domain-knowledge file
+are never used. No text other than the question and its options is given to the models. No MMAD answer outside
+the development split is used for any design decision.
+
+\subsection{Splits}
+The \textbf{development split} contains 10\,\% of the images (835 images, 3,937 questions), stratified by source,
+category and normal/defective status with a fixed seed. Its composition per source is 166 MVTec AD images (122
+defective), 215 VisA (120), 156 MVTec LOCO (99) and 296 GoodsAD (166). All prompts, thresholds and weights were
+chosen on this split. The \textbf{test sample} contains 2,000 images (9,490 questions) drawn with the same
+stratification from the remaining 90\,\%, with no overlap with development. The full remaining 90\,\% (7,531
+images) did not fit the available GPU time (Section~\ref{sec:cost}). The test sample was run \emph{once}, with the
+configuration frozen on 19 November 2026; a preliminary 200-image test, run under a protocol amendment written
+before any test answer was seen, is reported only as a consistency check.
+
+\subsection{Metrics and statistical analysis}
+We report accuracy per subtask and the unweighted mean of the seven subtasks, which is the main metric. Anomaly
+discrimination uses balanced accuracy, since normal and defective images are not equally frequent. We also report
+the false-positive rate (good parts called defective) and the missed-defect rate. MMAD's official metric (mean per
+source with invalid answers discarded) was reimplemented and checked against the original script; both are
+reported. Significance is assessed with the exact McNemar test~\cite{mcnemar} on paired questions, and 95\,\%
+confidence intervals are obtained from 1,000 image-level bootstrap resamples~\cite{bootstrap}.
+
+% =====================================================================================================
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Compared systems}
+All systems use the same images, references and protocol (Table~\ref{tab:systems}). B1, B2 and the ablations are
+re-aggregations of the cache of S: they see exactly the same model outputs, so that their differences are due to
+orchestration alone and every comparison is paired. B3 is the equal-cost baseline: it gives the best reader as
+many calls as S makes per question, in the form of self-consistency~\cite{selfconsistency} with three samples.
+
+\begin{table}[ht]
+\centering
+\caption{Systems compared. ``Expert'' means the zoomed crop and the textual hint of the visual expert.}
+\label{tab:systems}
+\small
+\begin{tabular}{lp{11cm}}
+\toprule
+System & Description \\
+\midrule
+S & Full OneRef system (Fig.~\ref{fig:architecture}) \\
+Qwen alone & Qwen3-VL-4B with the two images only, no expert evidence \\
+B1 & Qwen3-VL-4B + expert: the best single reader with the same evidence as S \\
+B2 & InternVL3.5-4B + expert \\
+B3 & Qwen3-VL-4B + expert, three samples at temperature 0.7 and majority vote (equal compute) \\
+S w/o judge & S with the conflict judge disabled \\
+A+B vote & Weighted vote of the two readers, without verifier, reopening or judge \\
+S w/o expert vote & S with the expert's vote removed from the aggregator \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The visual expert in isolation}
+On its own, the expert separates structural defects on aligned parts well and fails where a single reference is not
+enough (Table~\ref{tab:expert}, Fig.~\ref{fig:maps}). On GoodsAD, whose images are not aligned, its AUROC is at
+chance level, because pose differences dominate the patch distances; on MVTec LOCO, logical defects do not appear
+as local texture differences. Replacing DINOv3 by DINOv2~\cite{dinov2} in the whole system, with the window
+recalibrated on development, does not change the result (65.9 vs 66.5\,\%, $p = 0.76$).
+
+% results/expert_eval/dev_dinov3-vitb16_v1/summary.json
+\begin{table}[ht]
+\centering
+\caption{Visual expert alone on the development split. ``Peak in mask'': fraction of defective images whose
+anomaly peak falls inside the ground-truth defect mask.}
+\label{tab:expert}
+\small
+\begin{tabular}{lccc}
+\toprule
+Source & Images (defective) & AUROC & Peak in mask (\%) \\
+\midrule
+MVTec AD & 166 (122) & 0.84 & 77.0 \\
+VisA & 215 (120) & 0.78 & 40.8 \\
+MVTec LOCO & 156 (99) & 0.62 & 43.4 \\
+GoodsAD & 296 (166) & 0.51 & 10.2 \\
+\midrule
+All & 835 (507) & 0.59 & 40.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{cccl}
+\includegraphics[width=0.2\textwidth]{figures/mvtec_hit_ref.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/mvtec_hit_part.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/mvtec_hit_map.jpg} & \rotatebox{90}{\small (a) MVTec AD} \\
+\includegraphics[width=0.2\textwidth]{figures/visa_hit_ref.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/visa_hit_part.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/visa_hit_map.jpg} & \rotatebox{90}{\small (b) VisA} \\
+\includegraphics[width=0.2\textwidth]{figures/goodsad_miss_ref.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/goodsad_miss_part.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/goodsad_miss_map.jpg} & \rotatebox{90}{\small (c) GoodsAD} \\
+\includegraphics[width=0.2\textwidth]{figures/loco_miss_ref.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/loco_miss_part.jpg} &
+\includegraphics[width=0.2\textwidth]{figures/loco_miss_map.jpg} & \rotatebox{90}{\small (d) MVTec LOCO} \\
+{\small Reference} & {\small Part} & {\small Anomaly map} & \\
+\end{tabular}
+\caption{Anomaly maps of the visual expert on development images: correct detections in (a) and (b); failures in
+(c), where the part is not aligned with its reference, and (d), where the defect is logical.}
+\label{fig:maps}
+\end{figure}
+
+\subsection{Effect of the expert's evidence on a single reader}
+In a preliminary experiment on 82 development images, the expert's hint raised Qwen3-VL-4B from 61.2 to 68.0\,\%,
+mostly through defect localization. Without the hint, the model almost never reports a defect (2.4\,\% false
+positives but 85.0\,\% missed defects). On the full development split, Qwen alone reaches 63.1\,\% and Qwen +
+expert (B1) 65.9\,\% ($p < 10^{-10}$); on the 200-image preliminary test, 64.5 and 70.3\,\% ($p < 0.001$). The
+expert's evidence is therefore the one ingredient that consistently helps.
+
+\subsection{Development results}
+On the development split (Table~\ref{tab:dev}), S reaches 66.5\,\%, against 65.9\,\% for B1 ($p = 0.28$) and
+65.6\,\% for B3 ($p = 0.14$). S gains in discrimination, defect description and defect analysis, and loses in
+object classification and localization, where reader B is much weaker. These differences were not significant,
+and the configuration was frozen without further changes.
+
+% results/compare/2026-11-19_dev_frozen/summary.md
+\begin{table}[ht]
+\centering
+\caption{Development split (835 images, 3,937 questions): accuracy (\%).}
+\label{tab:dev}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Subtask & S & B1 & B3 & B2 & Qwen alone \\
+\midrule
+Anomaly discrimination (balanced) & 65.0 & 63.2 & 62.3 & 59.0 & 55.3 \\
+Defect classification & 46.1 & 46.5 & 45.9 & 42.2 & 50.4 \\
+Defect localization & 53.1 & 55.0 & 55.0 & 50.6 & 36.5 \\
+Defect description & 61.4 & 58.0 & 58.0 & 55.0 & 60.1 \\
+Defect analysis & 82.7 & 79.5 & 78.9 & 79.5 & 77.8 \\
+Object classification & 85.4 & 88.0 & 88.3 & 68.6 & 87.4 \\
+Object analysis & 71.7 & 70.7 & 71.0 & 66.2 & 73.7 \\
+\midrule
+Mean of 7 & \textbf{66.5} & 65.9 & 65.6 & 60.2 & 63.1 \\
+McNemar vs S & -- & 0.28 & 0.14 & $<$0.001 & $<$0.001 \\
+False positives (\%) & 43.7 & 51.7 & 52.9 & 27.9 & 2.5 \\
+Missed defects (\%) & 26.4 & 21.8 & 22.4 & 54.2 & 86.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Test results}
+Table~\ref{tab:test} and Figure~\ref{fig:means} give the main result. S reaches 66.9\,\% [65.8, 68.1], exactly the
+mean of the best single model with the same evidence (B1, 66.9\,\%; $p = 0.88$) and of the equal-cost vote (B3,
+66.9\,\%; $p = 0.79$). Of the questions on which S and B1 disagree, 524 are answered correctly only by S and 530
+only by B1. The success criterion is not met. With MMAD's official metric, S scores 66.8\,\% and B1 and B3
+67.2\,\%. The result reproduces those of the development split and of the 200-image preliminary test (S 70.1, B1
+70.3, B3 69.7), now with ten times more questions.
+
+% results/test/frozen_2026-11-19/summary.md and official/summary.md
+\begin{table}[ht]
+\centering
+\caption{Test sample (2,000 images, 9,490 questions): accuracy (\%) per subtask.}
+\label{tab:test}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Subtask & S & B1 & B3 & B2 & S w/o judge \\
+\midrule
+Anomaly discrimination (balanced) & 65.0 & 65.0 & 65.0 & 60.9 & 63.5 \\
+Defect classification & 49.7 & 48.3 & 48.5 & 41.5 & 46.2 \\
+Defect localization & 55.9 & 58.3 & 58.1 & 51.6 & 53.6 \\
+Defect description & 60.3 & 59.7 & 59.7 & 54.2 & 56.3 \\
+Defect analysis & 79.5 & 76.5 & 76.7 & 75.3 & 76.1 \\
+Object classification & 84.6 & 87.6 & 87.5 & 68.2 & 84.6 \\
+Object analysis & 73.3 & 72.9 & 73.0 & 67.7 & 72.6 \\
+\midrule
+Mean of 7 & \textbf{66.9} & 66.9 & 66.9 & 59.9 & 64.7 \\
+95\,\% CI & [65.8, 68.1] & [65.7, 68.0] & [65.8, 68.1] & [58.9, 61.0] & [63.6, 65.8] \\
+McNemar vs S & -- & 0.88 & 0.79 & $<$0.001 & $<$0.001 \\
+MMAD official metric & 66.8 & 67.2 & 67.2 & 59.8 & -- \\
+False positives (\%) & 44.5 & 49.7 & 49.7 & 28.5 & 53.7 \\
+Missed defects (\%) & 25.5 & 20.3 & 20.2 & 49.8 & 19.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.8\textwidth]{figures/means.png}
+\caption{Mean of the seven subtasks with 95\,\% confidence intervals on the test sample. Dashed lines: external
+references (Qwen3-VL-8B under the strict protocol, GPT-4o and human experts~\cite{mmad}).}
+\label{fig:means}
+\end{figure}
+
+Per source (Fig.~\ref{fig:sources}), S only outperforms B1 where the expert is blind: GoodsAD (62.6 vs 61.2) and
+MVTec LOCO (55.5 vs 55.2). It loses on the aligned sources, DS-MVTec (78.3 vs 80.8) and VisA (70.7 vs 71.4). Per
+subtask, the development pattern holds: S gains in defect analysis ($+3.0$), defect classification ($+1.4$) and
+defect description ($+0.6$), and loses in object classification ($-3.0$) and localization ($-2.4$), the two
+subtasks in which reader B is weakest.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.8\textwidth]{figures/sources.png}
+\caption{Mean accuracy per source and system on the test sample.}
+\label{fig:sources}
+\end{figure}
+
+\subsection{Ablation study}
+The ablations are re-aggregations of the same cache, with no new model calls (Table~\ref{tab:ablation},
+Fig.~\ref{fig:ablations}). The conflict judge is the only orchestration component with a significant gain on both
+splits: on the test, S and S without the judge disagree on 1,040 questions, 601 of which are won by S ($+2.2$
+points, $p < 10^{-6}$). The verifier and its reopening add only $+0.4$ points over the plain A+B vote on the test
+($p = 0.002$) and nothing significant on development ($p = 0.14$). With the judge active, the expert's vote in the
+aggregator does not change a single final answer. The judge also shifts the balance between the two error types
+(Fig.~\ref{fig:tradeoff}): without it, false positives rise to 53.7\,\% and missed defects fall to 19.2\,\%.
+
+% dev: results/compare/2026-11-19_dev_frozen ; test: results/test/frozen_2026-11-19
+\begin{table}[ht]
+\centering
+\caption{Ablations of S: mean accuracy (\%) and McNemar $p$-value against S.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\multirow{2}{*}{Variant} & \multicolumn{2}{c}{Development} & \multicolumn{2}{c}{Test} \\
+ & Mean & $p$ & Mean & $p$ \\
+\midrule
+S (full) & 66.5 & -- & 66.9 & -- \\
+S w/o judge & 64.6 & 0.009 & 64.7 & $<$0.001 \\
+A+B vote (no verifier, no judge) & 64.4 & 0.001 & 64.3 & $<$0.001 \\
+S w/o expert vote & 66.5 & 1.0 & 66.9 & 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/ablations.png}
+\caption{Ablations of S on the test sample, with 95\,\% CIs and McNemar vs S.}
+\label{fig:ablations}
+\end{minipage}\hfill
+\begin{minipage}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/tradeoff.png}
+\caption{False positives vs missed defects on anomaly discrimination (test); lower left is better.}
+\label{fig:tradeoff}
+\end{minipage}
+\end{figure}
+
+\subsection{Error analysis}
+The trace analysis follows each question that S answers incorrectly through the passes of the workflow
+(Table~\ref{tab:errors}, Fig.~\ref{fig:errors}). On the test sample, of the 3,114 errors (32.8\,\% of the
+questions), 68\,\% were never answered correctly by any agent at any point, 24\,\% were lost at the judge and 7\,\%
+at the reopening. Up to 32\,\% of the errors were therefore recoverable by better orchestration, the same
+proportion as on development. In the MAST taxonomy~\cite{mast}, these losses correspond to inter-agent
+misalignment and to task verification failures. GoodsAD concentrates 37\,\% of the errors and MVTec LOCO 26\,\%.
+
+% results/error_analysis/test_S/traces.md ; dev: results/error_analysis/dev_S_frozen
+\begin{table}[ht]
+\centering
+\caption{Origin of the errors of S.}
+\label{tab:errors}
+\small
+\begin{tabular}{lcc}
+\toprule
+Category & Test (3,114 errors) & Development (1,316 errors) \\
+\midrule
+No agent ever correct & 2,125 (68\,\%) & 66\,\% \\
+Lost at the judge & 761 (24\,\%) & 26\,\% \\
+Lost at the reopening & 227 (7\,\%) & 8\,\% \\
+Invalid answer & 1 (0\,\%) & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.75\textwidth]{figures/errors.png}
+\caption{Origin of the errors of S on the test sample, per source.}
+\label{fig:errors}
+\end{figure}
+
+\subsection{Cost}
+\label{sec:cost}
+Cost is measured from the telemetry of the test runs (Table~\ref{tab:cost}). S makes 2.8 times more model calls
+than B1 and uses 2.4 times more GPU time, for the same accuracy. The two readers dominate the time of S (5.7 and
+5.5\,h); the expert takes 0.45\,h, the verifier 0.5\,h, the reopenings 1.9\,h, and the judge, called on 1,491 of
+the 2,000 images, 0.5\,h.
+
+% results/test/frozen_2026-11-19/cost/summary.md
+\begin{table}[ht]
+\centering
+\caption{Cost on the test sample (2,000 images, RTX 5060 8\,GB). Hours are wall-clock time with one model loaded
+at a time, expert included.}
+\label{tab:cost}
+\small
+\begin{tabular}{lccccc}
+\toprule
+System & LLM calls & Calls/question & Input tokens (M) & GPU hours & Mean (\%) \\
+\midrule
+B1 & 9,490 & 1.00 & 32.9 & 6.1 & 66.9 \\
+B2 & 9,490 & 1.00 & 38.4 & 6.0 & 59.9 \\
+B3 & 28,470 & 3.00 & 98.8 & 10.0 & 66.9 \\
+S w/o judge & 24,037 & 2.53 & 86.4 & 14.0 & 64.7 \\
+S & 26,502 & 2.79 & 89.6 & 14.4 & 66.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Scaling the readers to 8B parameters}
+\label{sec:8b}
+To test whether the negative result is a matter of scale, the same system was run with larger models on the full
+development split. The workflow, prompts, expert and its calibration are unchanged; only the models and the serving
+stack differ (Table~\ref{tab:8b_setup}). The 8B run was executed on a cloud NVIDIA L4 GPU (24\,GB) with vLLM~\cite{vllm}, in
+tiers of 50 images whose prefixes preserve the stratification, so that an interrupted session resumes from the
+cache. Because the development images, the questions and the expert are identical, every 8B answer is paired with
+the corresponding 4B answer.
+
+\begin{table}[ht]
+\centering
+\caption{Configurations of the 4B and 8B systems.}
+\label{tab:8b_setup}
+\small
+\begin{tabular}{lll}
+\toprule
+ & 4B (main results) & 8B \\
+\midrule
+Reader A & Qwen3-VL-4B-Instruct & Qwen3-VL-8B-Instruct \\
+Reader B & InternVL3.5-4B & InternVL3.5-8B \\
+Verifier and judge & Gemma 4 E2B & Gemma 4 E4B \\
+Weights and server & 4-bit, Ollama & FP8 checkpoints run in bf16, vLLM \\
+Visual expert & DINOv3 ViT-B/16 & Same, same calibration \\
+GPU & RTX 3060 Laptop, 6\,GB & L4, 24\,GB \\
+Configuration status & Frozen, test run once & Not frozen, development only \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:8b} gives the results. Scaling the models raises every system: S goes from 66.5 to 68.1\,\%
+(paired McNemar on the 3,937 questions: 442 vs 344, $p < 0.001$), and the best reader with the expert's evidence
+from 65.9 to 67.7\,\% ($p < 0.001$). The relation between the team and its best member, however, does not change.
+At 8B, S exceeds B1 by 0.4 points, which is not significant ($p = 0.068$), against 0.6 points ($p = 0.28$) at 4B.
+The second reader remains far behind (59.3\,\%), and the judge, which arbitrated 781 disagreements, chose the
+correct side in 54\,\% of them. The oracle of the two readers reaches 73.2\,\% of the questions, a margin of the same
+size as at 4B that arbitration again fails to capture.
+
+The 8B models also change the balance between the two error types on anomaly discrimination. They call most parts
+defective: S misses only 5.6\,\% of the defects but raises a false alarm on 69.3\,\% of the good parts, against
+26.4 and 43.7\,\% at 4B. The balanced accuracy of discrimination is therefore lower at 8B (62.5 vs 65.0\,\%), and the
+gain of the larger models comes from the other six subtasks, mainly defect classification ($+6.1$), object
+analysis ($+3.6$) and object classification ($+2.6$).
+
+% results/compare/2026-12-03_dev_8B/summary.md (8B votes from the tier_0835 votes.csv; 4B rows re-read from the frozen dev states)
+\begin{table}[ht]
+\centering
+\caption{4B and 8B systems on the development split (835 images, 3,937 questions): accuracy (\%). B1 and B2 are the
+readers' first answers (with the expert's evidence, before the verifier).}
+\label{tab:8b}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Subtask & S 8B & B1 8B & B2 8B & S 4B \\
+\midrule
+Anomaly discrimination (balanced) & 62.5 & 62.4 & 59.0 & 65.0 \\
+Defect classification & 52.2 & 55.0 & 37.0 & 46.1 \\
+Defect localization & 54.8 & 53.5 & 55.4 & 53.1 \\
+Defect description & 63.5 & 64.0 & 53.7 & 61.4 \\
+Defect analysis & 80.4 & 78.7 & 79.7 & 82.7 \\
+Object classification & 88.0 & 87.1 & 65.7 & 85.4 \\
+Object analysis & 75.3 & 73.5 & 64.2 & 71.7 \\
+\midrule
+Mean of 7 & \textbf{68.1} & 67.7 & 59.3 & 66.5 \\
+95\,\% CI & [66.5, 69.8] & [66.2, 69.4] & [57.7, 61.0] & [64.8, 68.2] \\
+McNemar vs S 8B & -- & 0.068 & $<$0.001 & $<$0.001 \\
+False positives (\%) & 69.3 & 66.3 & 78.9 & 43.7 \\
+Missed defects (\%) & 5.6 & 8.9 & 3.0 & 26.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full 8B pipeline took about 10.6 hours of wall-clock time for the 835 images on the L4, model loading included
+(reader A 2.0\,h, reader B 3.3\,h, critic 1.6\,h, reopenings 2.0\,h, judge 1.2\,h, expert 0.6\,h). Three caveats
+apply. The 8B profile (serving precision, choice of expert) was adjusted on these same development images and its
+configuration was not frozen, so these numbers are development results, not an independent test. The equal-cost
+vote B3 and the ablations without judge or verifier were not run at 8B. Finally, the 4B and 8B systems differ in
+serving stack and precision as well as in size.
+
+\subsection{Discussion}
+Four factors explain why the team does not outperform a single model at this scale. First, the second reader is
+much weaker (7.0 points below reader A on the test), and heterogeneity only pays off when the arbitration picks the
+right side; when it does not, the weaker reader introduces errors that the stronger one would not have made.
+Second, a verifier based on simple rules and on the opinion of a small model adds little: $+0.4$ points on the
+test and no significant change on development. Third, the
+expert contributes through the evidence it gives to the readers, not through its vote. Fourth, the blind spots of
+the expert, unaligned GoodsAD images and logical defects in MVTec LOCO, remain hard for every agent, and they
+concentrate almost two thirds of the errors.
+
+The complementarity between the readers is real: the oracle of S and B1 (at least one of them correct) reaches
+72.8\,\% on the test, against 66.9\,\% for each. Repeating the same model adds nothing (B3 = B1), and the judge
+recovers only part of the disagreement. The potential gain lies in arbitration, not in more calls.
+
+Scale does not remove this pattern. Doubling the size of the readers and of the judge adds about 1.6 points to
+every system, but the team stays within half a point of its best reader, the second reader stays about eight points
+behind the first, and the judge stays close to a coin toss on the disagreements (54\,\% correct at 8B). The 8B
+models also shift towards calling parts defective, which helps defect-related questions but lowers the balanced
+accuracy of discrimination. Within the range of model sizes we could run, the bottleneck is the arbitration between
+agents of unequal strength, not the strength of each agent.
+
+With respect to SiGMA's 85.2\,\%, our system removes four advantages at once: up to 256 normal images per category,
+the domain text of MMAD, the selection of team and hyperparameters on the benchmark answers, and agents of up to
+9B parameters with a transductive aggregation. Our results do not invalidate SiGMA's findings, which are obtained
+under its own documented protocol; they indicate that, without these advantages, the multi-agent gain disappears
+with 4B models. We also note that our isolated Qwen3-VL-4B (63.1\,\% on development) scores well below the value
+reported for the same model in SiGMA's evaluation (74.8\,\%, with a retrieved reference and domain text), which
+suggests that reference selection, added text and quantization account for a large share of the differences
+between published numbers on MMAD.
+
+% =====================================================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+This work studied how much of the multi-agent gain reported on MMAD survives a strict protocol, with one normal
+reference per question, no added text and no tuning on the evaluation data. We built OneRef, a training-free,
+code-orchestrated team of open models of at most 4B parameters, inspired by the division of labor of SiGMA: a
+DINOv3 reference-based visual expert, two heterogeneous MLLM readers, a verifier and a conflict judge. All
+decisions were taken on a development split, and the frozen configuration was run once on a stratified test sample
+of 2,000 images.
+
+The answer to the research question is negative. The team does not outperform the best single model of the same
+size given the same evidence (66.9 vs 66.9\,\%, $p = 0.88$) nor an equal-cost majority vote (66.9\,\%,
+$p = 0.79$), while making 2.8 times more model calls. What survives is, first, the visual expert used as a hint to
+the reader (Qwen alone 63.1 $\rightarrow$ 65.9\,\% on development), and second, the conflict judge, which adds
+2.2 points over the plain vote of the two readers. About one third of the remaining errors had the correct answer
+in some agent, which locates the margin for improvement in the arbitration between agents rather than in their
+number. Replacing the 4B models by 8B models raises the accuracy of the whole system by 1.6 points on development
+($p < 0.001$) but leaves the team tied with its best reader (68.1 vs 67.7\,\%, $p = 0.07$): the conclusion holds
+at both scales.
+
+\paragraph{Limitations.}
+(i) The test uses a stratified sample of 2,000 images, not the whole test partition. (ii) Qwen alone was not run
+on this sample for lack of GPU time; it was measured on development (63.1\,\%) and on the 200-image test
+(64.5\,\%). (iii) The ablations on the form of the expert's evidence (raw map, calibrated map, text only) and the
+routing of agents by subtask were not run. (iv) The manual labeling of 100 failures into perception, reasoning,
+orchestration and annotation errors, with inter-rater agreement, remains to be done. (v) The models run quantized
+to 4 bits in Ollama, whose execution is not fully deterministic, and development and test used different GPUs.
+(vi) The judge was designed after observing the development split, before the freeze. (vii) The 8B system was
+evaluated on the development split only, with a configuration adjusted on it and not frozen, and without the
+equal-cost vote and the ablations; it also uses a different server and precision than the 4B system. None of these
+limitations changes the main conclusion.
+
+% =====================================================================================================
+\section{Future Work}
+\label{sec:future}
+Several directions follow from the results. (i) \emph{A stronger second reader of the same size}, so that
+heterogeneity brings complementary knowledge rather than errors; the oracle accuracy of 72.8\,\% bounds what better
+arbitration could recover. (ii) \emph{A calibrated judge}, for example by estimating each reader's competence per
+subtask on development in the spirit of SiGMA's label-free controller, but with statistics fixed before the test.
+(iii) \emph{An expert robust to misalignment}, through registration of the part onto its reference before patch
+matching, or through global descriptors for logical defects such as missing components. (iv) \emph{The pending
+ablations} on the form of the expert's evidence and on routing by subtask. (v) \emph{A relaxed protocol}, with
+several references per question, reported separately to measure how much of SiGMA's gain comes from the normal
+bank alone. (vi) \emph{Freezing the 8B configuration} and running it once on the same 2,000 test images, together
+with its equal-cost vote and ablations, to confirm the development result at 8B. (vii) \emph{Multi-view inspection}, for instance on Real-IAD, which is outside the single-camera scope of
+this work.
+
+\FloatBarrier
+\bibliographystyle{plain}
+\bibliography{main}
+
+\end{document}

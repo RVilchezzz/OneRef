@@ -12,27 +12,40 @@ protocol (1 reference, no added text, no tuning on MMAD)? **Success:** the full 
 p < 0.05, both the best single reader with the same evidence (B1 = Qwen + expert) and an equal-cost majority vote (B3).
 A well-measured negative result is also valid.
 
-## Status and results (Nov 25)
+## Status and results (Nov 30)
 
-**Answer:** under the strict protocol, the team of agents does **not** beat one reader that gets the same evidence.
-What helps is the visual expert's evidence. Test, 200 stratified images (952 questions), run once with the config
-frozen on Nov 19 ([`results/test/test200_2026-11-25/summary.md`](results/test/test200_2026-11-25/summary.md)):
+**Answer:** under the strict protocol, the team of agents does **not** beat one reader that gets the same evidence,
+nor an equal-cost majority vote. Test, 2,000 stratified images (9,490 questions), run once with the config frozen
+on Nov 19 ([`results/test/frozen_2026-11-19/summary.md`](results/test/frozen_2026-11-19/summary.md)):
 
-| System (4B, local) | Mean of 7 subtasks [95 % CI] | McNemar vs S |
-|---|---|---|
-| **S**: expert + Qwen + InternVL + verifier + judge | **70.1** [66.9, 73.2] | — |
-| B1, Qwen + expert (hint and crop) | 70.3 [67.0, 73.5] | 44 vs 44 questions, p = 1.0 |
-| S without the judge | 68.7 [65.0, 72.1] | p = 0.47 |
-| Qwen alone, no expert | 64.5 [61.5, 67.6] | p < 0.001 |
-| InternVL + expert | 62.6 [59.3, 65.9] | p < 0.001 |
-| B3, Qwen + expert ×3 samples, majority vote (equal compute) | 69.7 [66.3, 72.8] | 48 vs 42 questions, p = 0.60 |
+| System (4B, local) | Mean of 7 subtasks [95 % CI] | McNemar vs S | GPU hours |
+|---|---|---|---|
+| **S**: expert + Qwen + InternVL + verifier + judge | **66.9** [65.8, 68.1] | — | 14.4 |
+| B1, Qwen + expert (hint and crop) | 66.9 [65.7, 68.0] | 524 vs 530 questions, p = 0.88 | 6.1 |
+| B3, Qwen + expert ×3 samples, majority vote (equal compute) | 66.9 [65.8, 68.1] | 540 vs 550 questions, p = 0.79 | 10.0 |
+| S without the judge | 64.7 [63.6, 65.8] | p < 0.001 | 14.0 |
+| A + B vote (no verifier, no judge) | 64.3 [63.1, 65.4] | p < 0.001 | — |
+| B2, InternVL + expert | 59.9 [58.9, 61.0] | p < 0.001 | 6.0 |
 
-- The expert's evidence adds +5.8 points to Qwen (p < 0.001); the team adds nothing on top (−0.2, p = 1.0).
-- S makes fewer false alarms (48 % vs 53 % of good parts) with the same missed defects (18 % vs 17 %).
-- Dev (835 images) showed the same picture: S 66.5, Qwen + expert 65.9 (p = 0.28), B3 65.6
-  ([`results/compare/2026-11-19_dev_frozen/summary.md`](results/compare/2026-11-19_dev_frozen/summary.md)).
-- S does not beat the equal-compute vote B3 either (70.1 vs 69.7, p = 0.60). The 2,000-image test is planned for the article.
+- S = B1 = B3 (66.9 each; MMAD's official script gives 66.8 / 67.2 / 67.2:
+  [`official/summary.md`](results/test/frozen_2026-11-19/official/summary.md)). The team costs 2.4× B1's GPU time for no gain
+  ([`cost/summary.md`](results/test/frozen_2026-11-19/cost/summary.md)).
+- Inside S, the verifier and the judge matter (removing either costs about 2 points, p < 0.001): they repair what
+  adding the weaker InternVL breaks, but only bring S back to Qwen's level.
+- The expert's vote in the aggregator never changes an answer (S without it gives the same 9,490 answers).
+- S trades errors rather than removing them: fewer false alarms (44.5 % vs 49.7 % of good parts) but more missed
+  defects (25.5 % vs 20.3 %).
+- Per source, MVTec LOCO (logical defects) stays the weak spot for every system (51.7 to 55.5).
+- Earlier runs showed the same picture: dev (835 images) S 66.5, B1 65.9 (p = 0.28), B3 65.6
+  ([`results/compare/2026-11-19_dev_frozen/summary.md`](results/compare/2026-11-19_dev_frozen/summary.md)); test pilot
+  on 200 images S 70.1, B1 70.3, B3 69.7, where Qwen without the expert scored 64.5 (expert's evidence +5.8, p < 0.001)
+  ([`results/test/test200_2026-11-25/summary.md`](results/test/test200_2026-11-25/summary.md)).
   The protocol change was written before any test answer: [`docs/reports/2026-11-25_test_protocol_change.md`](docs/reports/2026-11-25_test_protocol_change.md).
+- 8B replication (dev only, 835 images, config not frozen, by Charles Maxime Doudy on a Colab L4): Qwen3-VL-8B +
+  InternVL3.5-8B + Gemma 4 E4B. S 68.1 vs S 4B 66.5 (p < 0.001), but S vs Qwen-8B + expert 67.7 (p = 0.068): same tie
+  at a higher accuracy ([`results/compare/2026-12-03_dev_8B/summary.md`](results/compare/2026-12-03_dev_8B/summary.md)).
+- Paper: English final article on the course template [`docs/paper/english/`](docs/paper/english/)
+  (Overleaf zip `docs/paper/OneRef_english_overleaf.zip`); Portuguese IEEEtran draft in [`docs/paper/`](docs/paper/).
 
 | | |
 |---|---|
