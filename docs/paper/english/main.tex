@@ -752,7 +752,7 @@ Configuration status & Frozen, test run once & Not frozen, development only \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:8b} gives the results. Scaling the models raises every system: S goes from 66.5 to 68.1\,\%
+Table~\ref{tab:8b} and Figure~\ref{fig:scale} give the results. Scaling the models raises every system: S goes from 66.5 to 68.1\,\%
 (paired McNemar on the 3,937 questions: 442 vs 344, $p < 0.001$; paired image-level bootstrap of the difference:
 $+1.6$, 95\,\% CI $[+0.2, +3.1]$), and the best reader with the expert's evidence from 65.9 to 67.7\,\%
 ($p < 0.001$). The wider bootstrap interval reflects the correlation between the questions of an image, which the
@@ -797,6 +797,18 @@ Missed defects (\%) & 5.6 & 8.9 & 3.0 & 26.4 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/scale_4b_8b.png}
+\caption{4B and 8B systems on the development split (835 images). (a) Mean of the seven subtasks with 95\,\%
+bootstrap confidence intervals: every system gains with scale except the weaker reader B2, and S stays within half
+a point of B1 at both scales. (b) Anomaly discrimination: each arrow goes from the 4B to the 8B version of a
+system; the 8B models trade missed defects for false alarms and call most parts defective. (c) Accuracy of S per
+subtask, with the 8B $-$ 4B difference: the gain of the larger models comes from the defect and object questions,
+while discrimination and defect analysis decrease. The 8B configuration was not frozen.}
+\label{fig:scale}
+\end{figure}
 
 The full 8B pipeline took about 10.6 hours of wall-clock time for the 835 images on the L4, model loading included
 (reader A 2.0\,h, reader B 3.3\,h, critic 1.6\,h, reopenings 2.0\,h, judge 1.2\,h, expert 0.6\,h). Three caveats
