@@ -32,8 +32,8 @@ NAVY, CREAM, RUST, GREY, LIGHT, PAPER = "#15253A", "#F6F4EF", "#B04A17", "#5B667
 SOFT_RUST = "#E8925C"
 
 LABELS = {
-    "S": "S (full system)", "B1_qwen": "B1 Qwen3-VL-4B", "B2_internvl": "B2 InternVL3.5-4B",
-    "B3_k3": "B3 Qwen × 3 (iso-compute)", "AB_noverif": "A + B vote, no verifier",
+    "S": "S (full system)", "B1_qwen": "B1 Qwen3-VL-4B + expert", "B2_internvl": "B2 InternVL3.5-4B + expert",
+    "B3_k3": "B3 Qwen × 3 (iso-compute)", "AB_noverif": "A + B vote, no verifier, no judge",
     "S_nojudge": "S without judge", "S_noexpertvote": "S without expert vote",
 }
 MAIN = ["B2_internvl", "B3_k3", "B1_qwen", "S"]

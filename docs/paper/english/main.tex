@@ -37,19 +37,23 @@ most notably SiGMA, report accuracies close to those of human experts (85.2\,\%)
 to 256 normal images per category, domain text distributed with the benchmark, and a choice of team and
 hyperparameters made on the benchmark answers. This work asks how much of that multi-agent gain survives a
 \emph{strict} protocol: a single normal reference image, no added text, and no tuning on the evaluation data. We
-propose OneRef, a fixed, code-orchestrated workflow of open models of at most 4B parameters that runs on a laptop
-GPU: a visual expert built on a frozen DINOv3 encoder, two heterogeneous MLLM readers (Qwen3-VL-4B and
+propose OneRef, a fixed, code-orchestrated workflow of open models of at most 4B parameters that runs on a single
+consumer GPU with 6--8\,GB of memory: a visual expert built on a frozen DINOv3 encoder, two heterogeneous MLLM readers (Qwen3-VL-4B and
 InternVL3.5-4B), a verifier and a conflict judge (Gemma~4~E2B), and a weighted-vote aggregator. All design
 decisions were taken on a 10\,\% development split, and the configuration was frozen before a single run on a
 stratified test sample of 2,000 images (9,490 questions). The full system reaches 66.9\,\% mean accuracy over the
 seven MMAD subtasks, exactly the accuracy of the best single model given the same visual evidence (66.9\,\%;
 McNemar $p = 0.88$) and of an equal-cost majority vote (66.9\,\%; $p = 0.79$), while making 2.8 times more model
-calls. The success criterion is therefore not met. The ablations show that the visual expert helps as a textual
-hint to the readers rather than as a voter, that the conflict judge is the only orchestration component with a
-significant gain ($+2.2$ points, $p < 0.001$), and that about one third of the remaining errors had the correct
-answer in some agent at some point. A replication with 8B readers on the development split raises every system
-(S 68.1 vs 66.5\,\%, $p < 0.001$) but leaves the team statistically tied with its best member (68.1 vs 67.7\,\%,
-$p = 0.07$). Under the strict protocol, at 4B and at 8B, the multi-agent gain reported on MMAD does not survive.
+calls. An image-level paired bootstrap bounds the gain of the team over its best member to at most 0.7 points
+(95\,\% CI of the difference $[-0.65, +0.69]$). The success criterion is therefore not met. The ablations show that
+the conflict judge is the only orchestration component with a sizeable effect ($+2.2$ points over the plain vote,
+$p < 0.001$), but that this effect only repairs the errors introduced by the weaker second reader: on the
+questions it arbitrates, the judge is no more accurate than always trusting the stronger reader (1,199 vs 1,223
+correct of 2,465). On the development split and a 200-image pilot, the visual expert helps as a textual hint to
+the readers (+2.8 and +5.8 points over the reader alone) but never through its vote. A replication with 8B models
+on the development split, with a configuration that was not frozen, raises the whole system (68.1 vs 66.5\,\%) but
+leaves the team tied with its best member (68.1 vs 67.7\,\%, $p = 0.07$). Under the strict protocol, at 4B and at
+8B, the multi-agent gain reported on MMAD does not survive.
 \end{abstract}
 
 % =====================================================================================================
@@ -194,7 +198,7 @@ once \\
 Aggregation statistics & Fitted transductively on the evaluation set & Fixed weights, set on development \\
 MLLM agents & 8 base agents + 3 expert readers (4B--9B) & 2 readers (4B; 8B in a replication) + 1 critic/judge \\
 Orchestration & Fixed workflow & Fixed workflow \\
-Hardware & Data-center GPUs & One laptop/desktop GPU (6--8\,GB) \\
+Hardware & 4$\times$ NVIDIA L20, 105\,GiB peak memory (8 agents) & One consumer GPU (6--8\,GB) \\
 Reported MMAD mean & 85.2\,\% (full MMAD) & 66.9\,\% (2,000-image test sample) \\
 \bottomrule
 \end{tabular}
@@ -380,10 +384,20 @@ before any test answer was seen, is reported only as a consistency check.
 \subsection{Metrics and statistical analysis}
 We report accuracy per subtask and the unweighted mean of the seven subtasks, which is the main metric. Anomaly
 discrimination uses balanced accuracy, since normal and defective images are not equally frequent. We also report
-the false-positive rate (good parts called defective) and the missed-defect rate. MMAD's official metric (mean per
-source with invalid answers discarded) was reimplemented and checked against the original script; both are
-reported. Significance is assessed with the exact McNemar test~\cite{mcnemar} on paired questions, and 95\,\%
-confidence intervals are obtained from 1,000 image-level bootstrap resamples~\cite{bootstrap}.
+the false-positive rate (good parts called defective) and the missed-defect rate. MMAD's official metric was
+reimplemented and checked against the original script, which it reproduces exactly. It also uses balanced
+accuracy for discrimination, but it averages the subtasks within each of the four datasets (MVTec AD and DS-MVTec
+merged) before averaging the datasets, and it discards invalid answers instead of counting them as wrong. The two
+metrics differ by at most 0.3 points on every system reported here. Every number taken from other works
+(Section~\ref{sec:related}, Fig.~\ref{fig:means}) uses the official metric on the full MMAD, so external
+comparisons are made with our official-metric value.
+
+Significance is assessed with the exact McNemar test~\cite{mcnemar} on paired questions, and 95\,\% confidence
+intervals of each mean are obtained from 1,000 image-level bootstrap resamples~\cite{bootstrap}. Because a
+non-significant test does not show that two systems are equivalent, and because the questions of one image are
+correlated, the main comparisons are also given as the 95\,\% confidence interval of the \emph{difference} of the
+means, from a paired bootstrap that resamples images (both systems are evaluated on the same resampled images).
+This interval bounds the size of any gain that the data cannot exclude.
 
 % =====================================================================================================
 \section{Experiments}
@@ -468,6 +482,7 @@ All & 835 (507) & 0.59 & 40.0 \\
 \end{figure}
 
 \subsection{Effect of the expert's evidence on a single reader}
+\label{sec:expert_effect}
 In a preliminary experiment on 82 development images, the expert's hint raised Qwen3-VL-4B from 61.2 to 68.0\,\%,
 mostly through defect localization. Without the hint, the model almost never reports a defect (2.4\,\% false
 positives but 85.0\,\% missed defects). On the full development split, Qwen alone reaches 63.1\,\% and Qwen +
@@ -510,9 +525,16 @@ Missed defects (\%) & 26.4 & 21.8 & 22.4 & 54.2 & 86.9 \\
 Table~\ref{tab:test} and Figure~\ref{fig:means} give the main result. S reaches 66.9\,\% [65.8, 68.1], exactly the
 mean of the best single model with the same evidence (B1, 66.9\,\%; $p = 0.88$) and of the equal-cost vote (B3,
 66.9\,\%; $p = 0.79$). Of the questions on which S and B1 disagree, 524 are answered correctly only by S and 530
-only by B1. The success criterion is not met. With MMAD's official metric, S scores 66.8\,\% and B1 and B3
-67.2\,\%. The result reproduces those of the development split and of the 200-image preliminary test (S 70.1, B1
-70.3, B3 69.7), now with ten times more questions.
+only by B1. The paired image-level bootstrap gives a difference S $-$ B1 of $+0.02$ points, 95\,\% CI
+$[-0.65, +0.69]$, and S $-$ B3 of $-0.01$, $[-0.69, +0.68]$: the data exclude any gain of the team larger than
+0.7 points. The success criterion is not met. With MMAD's official metric, S scores 66.8\,\% and B1 and B3
+67.2\,\%. The result reproduces those of the development split (S $-$ B1 $= +0.6$, $[-0.4, +1.6]$) and of the
+200-image preliminary test (S 70.1, B1 70.3, B3 69.7), now with ten times more questions.
+
+The protocol amendment of 25 November fixed three comparisons in advance: S against Qwen alone, S against Qwen +
+expert (B1), and S against B3. The first one was run on the 200-image pilot but not on the 2,000-image sample, for
+lack of GPU time. The effect of the expert's evidence on a single reader therefore rests on the development split
+and on the pilot (Section~\ref{sec:expert_effect}), not on the main test sample.
 
 % results/test/frozen_2026-11-19/summary.md and official/summary.md
 \begin{table}[ht]
@@ -535,6 +557,7 @@ Object analysis & 73.3 & 72.9 & 73.0 & 67.7 & 72.6 \\
 Mean of 7 & \textbf{66.9} & 66.9 & 66.9 & 59.9 & 64.7 \\
 95\,\% CI & [65.8, 68.1] & [65.7, 68.0] & [65.8, 68.1] & [58.9, 61.0] & [63.6, 65.8] \\
 McNemar vs S & -- & 0.88 & 0.79 & $<$0.001 & $<$0.001 \\
+S $-$ system, 95\,\% CI & -- & [$-0.7$, $+0.7$] & [$-0.7$, $+0.7$] & -- & -- \\
 MMAD official metric & 66.8 & 67.2 & 67.2 & 59.8 & -- \\
 False positives (\%) & 44.5 & 49.7 & 49.7 & 28.5 & 53.7 \\
 Missed defects (\%) & 25.5 & 20.3 & 20.2 & 49.8 & 19.2 \\
@@ -546,7 +569,8 @@ Missed defects (\%) & 25.5 & 20.3 & 20.2 & 49.8 & 19.2 \\
 \centering
 \includegraphics[width=.8\textwidth]{figures/means.png}
 \caption{Mean of the seven subtasks with 95\,\% confidence intervals on the test sample. Dashed lines: external
-references (Qwen3-VL-8B under the strict protocol, GPT-4o and human experts~\cite{mmad}).}
+references on the full MMAD with the official metric (Qwen3-VL-8B under the one-shot protocol~\cite{mmadleaderboard},
+GPT-4o and human experts~\cite{mmad}); our official-metric values differ from the bars by at most 0.3 points.}
 \label{fig:means}
 \end{figure}
 
@@ -565,12 +589,38 @@ subtasks in which reader B is weakest.
 
 \subsection{Ablation study}
 The ablations are re-aggregations of the same cache, with no new model calls (Table~\ref{tab:ablation},
-Fig.~\ref{fig:ablations}). The conflict judge is the only orchestration component with a significant gain on both
+Fig.~\ref{fig:ablations}). The conflict judge is the only orchestration component with a sizeable effect on both
 splits: on the test, S and S without the judge disagree on 1,040 questions, 601 of which are won by S ($+2.2$
-points, $p < 10^{-6}$). The verifier and its reopening add only $+0.4$ points over the plain A+B vote on the test
-($p = 0.002$) and nothing significant on development ($p = 0.14$). With the judge active, the expert's vote in the
-aggregator does not change a single final answer. The judge also shifts the balance between the two error types
+points, $p < 10^{-6}$). The verifier and its reopening add a small $+0.4$ points over the plain A+B vote on the
+test ($p = 0.002$) and nothing significant on development ($p = 0.14$). With the judge active, the expert's vote in
+the aggregator does not change a single final answer. The judge also shifts the balance between the two error types
 (Fig.~\ref{fig:tradeoff}): without it, false positives rise to 53.7\,\% and missed defects fall to 19.2\,\%.
+
+The gain of the judge must be read against the right reference. Without the judge, a disagreement between the two
+readers is settled by the weighted vote, which often follows the weaker reader B. The relevant baseline on the
+arbitrated questions is therefore to always trust the stronger reader A (Table~\ref{tab:judge}). On the 2,465 test
+questions sent to the judge, the judge is correct on 1,199 and reader A on 1,223 (McNemar on the 874 questions where
+they differ: 425 vs 449, $p = 0.44$); on development, 503 vs 491 of 1,071 ($p = 0.57$). The judge thus does not add
+information beyond the stronger reader: its $+2.2$ points only undo the damage that reader B causes in the plain
+vote, which explains why S ends exactly at the level of B1.
+
+% judge vs always-A: computed from the 6b_judge states (4B) and from votes.csv (8B)
+\begin{table}[ht]
+\centering
+\caption{Questions arbitrated by the judge: number of correct answers of the judge and of the two simple rules
+``always trust reader A'' and ``always trust reader B''. McNemar compares the judge with reader A.}
+\label{tab:judge}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Split & Arbitrated & Judge & Always A & Always B & Neither reader correct & McNemar $p$ \\
+\midrule
+Test, 4B & 2,465 & 1,199 (48.6\,\%) & 1,223 (49.6\,\%) & 737 (29.9\,\%) & 505 & 0.44 \\
+Development, 4B & 1,071 & 503 (47.0\,\%) & 491 (45.8\,\%) & 353 (33.0\,\%) & 227 & 0.57 \\
+Development, 8B & 781 & 425 (54.4\,\%) & 407 (52.1\,\%) & 182 (23.3\,\%) & 192 & 0.07 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % dev: results/compare/2026-11-19_dev_frozen ; test: results/test/frozen_2026-11-19
 \begin{table}[ht]
@@ -697,12 +747,16 @@ Configuration status & Frozen, test run once & Not frozen, development only \\
 \end{table}
 
 Table~\ref{tab:8b} gives the results. Scaling the models raises every system: S goes from 66.5 to 68.1\,\%
-(paired McNemar on the 3,937 questions: 442 vs 344, $p < 0.001$), and the best reader with the expert's evidence
-from 65.9 to 67.7\,\% ($p < 0.001$). The relation between the team and its best member, however, does not change.
-At 8B, S exceeds B1 by 0.4 points, which is not significant ($p = 0.068$), against 0.6 points ($p = 0.28$) at 4B.
-The second reader remains far behind (59.3\,\%), and the judge, which arbitrated 781 disagreements, chose the
-correct side in 54\,\% of them. The oracle of the two readers reaches 73.2\,\% of the questions, a margin of the same
-size as at 4B that arbitration again fails to capture.
+(paired McNemar on the 3,937 questions: 442 vs 344, $p < 0.001$; paired image-level bootstrap of the difference:
+$+1.6$, 95\,\% CI $[+0.2, +3.1]$), and the best reader with the expert's evidence from 65.9 to 67.7\,\%
+($p < 0.001$). The wider bootstrap interval reflects the correlation between the questions of an image, which the
+McNemar test ignores. The relation between the team and its best member, however, does not change. At 8B, S exceeds
+B1 by 0.4 points (95\,\% CI $[-0.3, +1.1]$, McNemar $p = 0.068$), against 0.6 points ($[-0.4, +1.6]$, $p = 0.28$)
+at 4B. With MMAD's official metric, S 8B scores 68.2\,\% and B1 8B 68.0\,\%. The second reader remains far behind
+(59.3\,\%). On the 781 disagreements it arbitrated, the 8B judge is correct on 425 and the rule ``always trust
+reader A'' on 407 (Table~\ref{tab:judge}, $p = 0.07$): a larger judge is slightly better than the stronger reader,
+but not significantly. At least one of the two readers is correct on 73.2\,\% of the questions, against 75.2\,\% at
+4B, a margin that arbitration again fails to capture.
 
 The 8B models also change the balance between the two error types on anomaly discrimination. They call most parts
 defective: S misses only 5.6\,\% of the defects but raises a false alarm on 69.3\,\% of the good parts, against
@@ -746,6 +800,7 @@ vote B3 and the ablations without judge or verifier were not run at 8B. Finally,
 serving stack and precision as well as in size.
 
 \subsection{Discussion}
+\label{sec:discussion}
 Four factors explain why the team does not outperform a single model at this scale. First, the second reader is
 much weaker (7.0 points below reader A on the test), and heterogeneity only pays off when the arbitration picks the
 right side; when it does not, the weaker reader introduces errors that the stronger one would not have made.
@@ -755,13 +810,15 @@ expert contributes through the evidence it gives to the readers, not through its
 the expert, unaligned GoodsAD images and logical defects in MVTec LOCO, remain hard for every agent, and they
 concentrate almost two thirds of the errors.
 
-The complementarity between the readers is real: the oracle of S and B1 (at least one of them correct) reaches
-72.8\,\% on the test, against 66.9\,\% for each. Repeating the same model adds nothing (B3 = B1), and the judge
-recovers only part of the disagreement. The potential gain lies in arbitration, not in more calls.
+The complementarity between the readers is real: on the test, at least one of the two readers is correct on
+75.2\,\% of the questions, while each system answers about two thirds of them correctly. Repeating the same model
+adds nothing (B3 = B1), and on the questions where the readers disagree the judge is no better than always trusting
+reader A (Table~\ref{tab:judge}). The potential gain lies in arbitration, not in more calls.
 
 Scale does not remove this pattern. Doubling the size of the readers and of the judge adds about 1.6 points to
 every system, but the team stays within half a point of its best reader, the second reader stays about eight points
-behind the first, and the judge stays close to a coin toss on the disagreements (54\,\% correct at 8B). The 8B
+behind the first, and the judge stays at the level of the rule ``always trust reader A'' (425 vs 407 correct of 781
+at 8B). The 8B
 models also shift towards calling parts defective, which helps defect-related questions but lowers the balanced
 accuracy of discrimination. Within the range of model sizes we could run, the bottleneck is the arbitration between
 agents of unequal strength, not the strength of each agent.
@@ -770,10 +827,19 @@ With respect to SiGMA's 85.2\,\%, our system removes four advantages at once: up
 the domain text of MMAD, the selection of team and hyperparameters on the benchmark answers, and agents of up to
 9B parameters with a transductive aggregation. Our results do not invalidate SiGMA's findings, which are obtained
 under its own documented protocol; they indicate that, without these advantages, the multi-agent gain disappears
-with 4B models. We also note that our isolated Qwen3-VL-4B (63.1\,\% on development) scores well below the value
-reported for the same model in SiGMA's evaluation (74.8\,\%, with a retrieved reference and domain text), which
-suggests that reference selection, added text and quantization account for a large share of the differences
-between published numbers on MMAD.
+with 4B models.
+
+Our single-model numbers are lower than those published for the same models, and this gap deserves attention.
+Our Qwen3-VL-4B alone scores 63.1\,\% on development, against 74.8\,\% in SiGMA's evaluation, which adds a
+retrieved reference and domain text; our Qwen3-VL-8B with the expert's evidence scores 68.0\,\% on development with
+the official metric, against 73.9\,\% reported on the leaderboard for Qwen3-VL-8B under the one-shot protocol. The
+metric is not the cause, since our official and pooled values differ by at most 0.3 points. The remaining
+candidates are the precision of the weights (4-bit and FP8 here, whereas published evaluations usually run
+16-bit weights), the prompt and our strict single-letter answer format, the choice of the reference image, and
+the composition of the development split, which is a 10\,\% sample of MMAD rather than the full benchmark. We
+did not isolate these factors. They lower all our systems alike, so they do not affect the paired comparisons that
+answer the research question, but they mean that our absolute numbers should not be compared directly with the
+leaderboard.
 
 % =====================================================================================================
 \section{Conclusion}
@@ -787,32 +853,36 @@ of 2,000 images.
 
 The answer to the research question is negative. The team does not outperform the best single model of the same
 size given the same evidence (66.9 vs 66.9\,\%, $p = 0.88$) nor an equal-cost majority vote (66.9\,\%,
-$p = 0.79$), while making 2.8 times more model calls. What survives is, first, the visual expert used as a hint to
-the reader (Qwen alone 63.1 $\rightarrow$ 65.9\,\% on development), and second, the conflict judge, which adds
-2.2 points over the plain vote of the two readers. About one third of the remaining errors had the correct answer
-in some agent, which locates the margin for improvement in the arbitration between agents rather than in their
-number. Replacing the 4B models by 8B models raises the accuracy of the whole system by 1.6 points on development
-($p < 0.001$) but leaves the team tied with its best reader (68.1 vs 67.7\,\%, $p = 0.07$): the conclusion holds
-at both scales.
+$p = 0.79$), while making 2.8 times more model calls; the paired bootstrap bounds any gain of the team to
+0.7 points. What survives is the visual expert used as a hint to the reader (Qwen alone 63.1 $\rightarrow$
+65.9\,\% on development, 64.5 $\rightarrow$ 70.3\,\% on the 200-image pilot). The conflict judge adds 2.2 points
+over the plain vote of the two readers, but only by undoing the errors of the weaker reader: on the questions it
+arbitrates, it is no better than always trusting the stronger one. About one third of the remaining errors had the
+correct answer in some agent, which locates the margin for improvement in the arbitration between agents rather
+than in their number. Replacing the 4B models by 8B models raises the accuracy of the whole system by 1.6 points on
+development (95\,\% CI $[+0.2, +3.1]$) but leaves the team tied with its best reader (68.1 vs 67.7\,\%,
+$p = 0.07$): the conclusion holds at both scales.
 
 \paragraph{Limitations.}
-(i) The test uses a stratified sample of 2,000 images, not the whole test partition. (ii) Qwen alone was not run
-on this sample for lack of GPU time; it was measured on development (63.1\,\%) and on the 200-image test
-(64.5\,\%). (iii) The ablations on the form of the expert's evidence (raw map, calibrated map, text only) and the
-routing of agents by subtask were not run. (iv) The manual labeling of 100 failures into perception, reasoning,
-orchestration and annotation errors, with inter-rater agreement, remains to be done. (v) The models run quantized
-to 4 bits in Ollama, whose execution is not fully deterministic, and development and test used different GPUs.
-(vi) The judge was designed after observing the development split, before the freeze. (vii) The 8B system was
-evaluated on the development split only, with a configuration adjusted on it and not frozen, and without the
-equal-cost vote and the ablations; it also uses a different server and precision than the 4B system. None of these
-limitations changes the main conclusion.
+(i) The test uses a stratified sample of 2,000 images, not the whole test partition. (ii) Qwen alone, one of the
+three comparisons fixed in advance, was not run on this sample for lack of GPU time; it was measured on development
+(63.1\,\%) and on the 200-image test (64.5\,\%). (iii) Our absolute single-model accuracies are below published
+values for the same models, for reasons we did not isolate (Section~\ref{sec:discussion}). (iv) The ablations on
+the form of the expert's evidence (raw map, calibrated map, text only) and the routing of agents by subtask were
+not run. (v) The manual labeling of 100 failures into perception, reasoning, orchestration and annotation errors,
+with inter-rater agreement, remains to be done. (vi) The models run quantized to 4 bits in Ollama, whose execution
+is not fully deterministic, and development and test used different GPUs. (vii) The judge was designed after
+observing the development split, before the freeze. (viii) The 8B system was evaluated on the development split
+only, with a configuration adjusted on it and not frozen, and without the equal-cost vote and the ablations; it
+also uses a different server and precision than the 4B system. None of these limitations changes the main
+conclusion.
 
 % =====================================================================================================
 \section{Future Work}
 \label{sec:future}
 Several directions follow from the results. (i) \emph{A stronger second reader of the same size}, so that
-heterogeneity brings complementary knowledge rather than errors; the oracle accuracy of 72.8\,\% bounds what better
-arbitration could recover. (ii) \emph{A calibrated judge}, for example by estimating each reader's competence per
+heterogeneity brings complementary knowledge rather than errors; the 75.2\,\% of test questions on which at least one reader is
+correct bounds what better arbitration could recover. (ii) \emph{A calibrated judge}, for example by estimating each reader's competence per
 subtask on development in the spirit of SiGMA's label-free controller, but with statistics fixed before the test.
 (iii) \emph{An expert robust to misalignment}, through registration of the part onto its reference before patch
 matching, or through global descriptors for logical defects such as missing components. (iv) \emph{The pending
