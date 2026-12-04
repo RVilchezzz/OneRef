@@ -15,6 +15,8 @@
 \usepackage{placeins}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
+\usepackage{listings}
+\lstset{basicstyle=\footnotesize\ttfamily, breaklines=true, breakatwhitespace=true, columns=fullflexible, frame=single, framesep=4pt, xleftmargin=4pt, xrightmargin=4pt, upquote=true}
 
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
 
@@ -304,9 +306,10 @@ concerned, with the critique included in the prompt; this bound on the loop foll
 against unbounded agent interactions~\cite{mast}.
 
 \subsubsection{Conflict judge}
-The judge is called only on questions where the two readers still disagree after the reopening. It receives the two
-candidate answers, their justifications and the expert summary, and must choose one of the two (override mode); it
-cannot introduce a third option. Gemma~4~E2B is used with its internal reasoning disabled. The judge was added to
+The judge is called only on questions where the two readers still disagree after the reopening. It receives the
+three images (part, reference and zoomed crop), the expert's textual hint, the two candidate answers with their
+confidences and justifications, and the question restricted to the candidate options; it must choose one of them
+(override mode) and cannot introduce a third option. Gemma~4~E2B is used with its internal reasoning disabled. The judge was added to
 the design on the development split, before the configuration was frozen.
 
 \subsubsection{Aggregator}
@@ -321,9 +324,9 @@ The system is written in Python with pydantic-ai~\cite{pydanticai}: readers and 
 outputs are validated against Pydantic schemas, with images passed as binary content and format errors returned to
 the model as a retry. The MLLMs are served by Ollama~\cite{ollama} through an OpenAI-compatible endpoint, quantized
 to 4 bits, with a context of 8,192 tokens. Development ran on an RTX~3060 Laptop GPU with 6\,GB of memory and the
-test on an RTX~5060 with 8\,GB, with the same models and configuration files. The repository contains the frozen
+test on an RTX~5060 with 8\,GB, with the same models and configuration files. The code is available at \url{https://github.com/RVilchezzz/OneRef}. The repository contains the frozen
 configuration, the split identifiers, the cached outputs of every pass and the scripts that produce every table
-and figure of this article.
+and figure of this article. The prompts of all agents are given verbatim in Appendix~\ref{app:prompts}.
 
 % =====================================================================================================
 \section{Data set}
@@ -419,6 +422,7 @@ many calls as S makes per question, in the form of self-consistency~\cite{selfco
 System & Description \\
 \midrule
 S & Full OneRef system (Fig.~\ref{fig:architecture}) \\
+B0 & Uniform random guess among the options of each question (exact expected accuracy) \\
 Qwen alone & Qwen3-VL-4B with the two images only, no expert evidence \\
 B1 & Qwen3-VL-4B + expert: the best single reader with the same evidence as S \\
 B2 & InternVL3.5-4B + expert \\
@@ -522,7 +526,9 @@ Missed defects (\%) & 26.4 & 21.8 & 22.4 & 54.2 & 86.9 \\
 \end{table}
 
 \subsection{Test results}
-Table~\ref{tab:test} and Figure~\ref{fig:means} give the main result. S reaches 66.9\,\% [65.8, 68.1], exactly the
+Table~\ref{tab:test} and Figure~\ref{fig:means} give the main result. All systems are far above chance: the
+random baseline B0 has an expected mean of 28.6\,\% (50.0\,\% on discrimination, which has two options, and
+25.0\,\% on the six other subtasks, which have four). S reaches 66.9\,\% [65.8, 68.1], exactly the
 mean of the best single model with the same evidence (B1, 66.9\,\%; $p = 0.88$) and of the equal-cost vote (B3,
 66.9\,\%; $p = 0.79$). Of the questions on which S and B1 disagree, 524 are answered correctly only by S and 530
 only by B1. The paired image-level bootstrap gives a difference S $-$ B1 of $+0.02$ points, 95\,\% CI
@@ -891,6 +897,90 @@ several references per question, reported separately to measure how much of SiGM
 bank alone. (vi) \emph{Freezing the 8B configuration} and running it once on the same 2,000 test images, together
 with its equal-cost vote and ablations, to confirm the development result at 8B. (vii) \emph{Multi-view inspection}, for instance on Real-IAD, which is outside the single-camera scope of
 this work.
+
+% =====================================================================================================
+\appendix
+\section{Prompts of the agents}
+\label{app:prompts}
+This appendix gives the prompts verbatim, as they are defined in \texttt{src/inspector/agents/} of the repository
+(frozen configuration of 19 November 2026; the 8B run uses the same prompts). Text in angle brackets is filled at
+run time. Every agent answers through pydantic-ai's prompted output mode, which appends to the system prompt an
+instruction to reply with a JSON object that follows the schema of the output type; the reader and the judge return
+\texttt{\{selected\_option, confidence, brief\_rationale\}}, and the critic returns
+\texttt{\{is\_valid, conflict\_detected, reopen\_questions, critique\_reason\}}. A reply that does not validate is
+sent back to the model once with the validation error.
+
+\subsection{Readers A and B}
+The same prompts are used for both readers. The images are passed in this order: part, reference, zoomed crop.
+
+\noindent\textbf{System prompt.}
+\begin{lstlisting}
+You are an industrial quality inspector. Image 1 is the part to inspect. Image 2 is a normal (defect-free) reference of the same product. Image 3, if present, is a zoomed crop of the region that differs most from the reference. Answer the multiple-choice question with the letter of one of the given options, a confidence between 0 and 1, and one short sentence of rationale.
+\end{lstlisting}
+
+\noindent\textbf{User prompt} (one call per question).
+\begin{lstlisting}
+<expert hint>
+
+Question: <question text>
+Options:
+A. <option A>
+B. <option B>
+...
+\end{lstlisting}
+
+\noindent\textbf{Expert hint} (the level is \emph{high} if $\hat{s} \ge 0.66$, \emph{medium} if $\hat{s} \ge 0.33$,
+\emph{low} otherwise).
+\begin{lstlisting}
+Visual expert (automatic patch comparison with the reference): most different region = <3x3 cell, e.g. top left>, difference level = <low|medium|high> (<s, two decimals>). This is a hint, not ground truth.
+\end{lstlisting}
+
+\noindent\textbf{Reopening.} When the verifier flags a question, the reader is asked again with the same prompts and
+this paragraph inserted between the hint and the question:
+\begin{lstlisting}
+A reviewer flagged a possible inconsistency in your previous answers: <critique> Reconsider carefully.
+\end{lstlisting}
+
+\subsection{Verifier (LLM critic)}
+\noindent\textbf{System prompt.}
+\begin{lstlisting}
+You are the quality-control reviewer of an industrial inspection team. Image 1 is the inspected part, image 2 a normal reference, image 3 (if present) the region a visual expert found most different. Two inspectors answered multiple-choice questions about image 1. The automatic consistency checks are listed in the input (also available as the `run_consistency_rules` tool). Decide which questions must be re-asked because an answer contradicts the images, the expert evidence, or another answer of the same inspector. Only list question ids that appear in the input. Do not re-ask a question just because the two inspectors disagree.
+\end{lstlisting}
+
+\noindent\textbf{User prompt} (one call per image, with the three images).
+\begin{lstlisting}
+<expert hint>
+[<question id>] <question text> (A. <option A>; B. <option B>; ...)
+  inspector A: <letter> (conf <confidence>) <rationale>
+  inspector B: <letter> (conf <confidence>) <rationale>
+... (one block per question of the image)
+
+Automatic checks:
+<one line per rule violation, or "No rule violation found.">
+\end{lstlisting}
+
+\subsection{Conflict judge}
+\noindent\textbf{System prompt.}
+\begin{lstlisting}
+You are the senior inspector of an industrial quality-control team. Image 1 is the part to inspect. Image 2 is a normal (defect-free) reference of the same product. Image 3, if present, is a zoomed crop of the region that differs most from the reference. Several inspectors gave different answers to a multiple-choice question about image 1. Look at the images yourself, weigh their arguments, and choose the correct option among the candidates only. Answer with the letter, a confidence between 0 and 1, and one short sentence of rationale.
+\end{lstlisting}
+
+\noindent\textbf{User prompt} (one call per disagreement, with the three images; only the options proposed by the
+readers are listed).
+\begin{lstlisting}
+<expert hint>
+
+Question: <question text>
+Candidate options:
+<letter>. <option text>
+<letter>. <option text>
+
+Inspectors' answers:
+
+- Inspector 1: <letter> (confidence <c>): <rationale>
+
+- Inspector 2: <letter> (confidence <c>): <rationale>
+\end{lstlisting}
 
 \FloatBarrier
 \bibliographystyle{plain}

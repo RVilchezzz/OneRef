@@ -1,0 +1,32 @@
+{
+ "dev": {
+  "images": 835,
+  "questions": 3937,
+  "mean": 28.6,
+  "official": 28.6,
+  "per_subtask": {
+   "anomaly_discrimination": 49.9,
+   "object_classification": 25.0,
+   "object_analysis": 25.0,
+   "defect_classification": 25.0,
+   "defect_description": 25.0,
+   "defect_analysis": 25.0,
+   "defect_localization": 25.0
+  }
+ },
+ "test_sample2000": {
+  "images": 2000,
+  "questions": 9490,
+  "mean": 28.6,
+  "official": 28.6,
+  "per_subtask": {
+   "anomaly_discrimination": 50.0,
+   "object_classification": 25.0,
+   "object_analysis": 25.0,
+   "defect_classification": 25.0,
+   "defect_localization": 25.0,
+   "defect_description": 25.0,
+   "defect_analysis": 25.0
+  }
+ }
+}
